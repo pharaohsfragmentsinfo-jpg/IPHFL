@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { api } from '../api.js';
+import { showToast } from '../components/Toast.jsx';
 import { useLang } from '../context/LanguageContext.jsx';
 
 function T({ en, ar }) {
@@ -5,9 +8,135 @@ function T({ en, ar }) {
   return lang === 'ar' ? ar : en;
 }
 
-export default function About() {
+/* ------------------------------------------------------------------ */
+/*  DATA — edit this section only                                      */
+/* ------------------------------------------------------------------ */
+
+const SUPERVISOR = {
+  photo: '/img/dr-mohamed-ali.png',
+  alt: 'Dr. Mohamed Ali',
+  role: { en: 'Academic Supervision', ar: 'إشراف أكاديمي' },
+  name: { en: 'Dr. Mohamed Ali', ar: 'د. محمد علي' },
+  desc: {
+    en: 'Mechanical Engineering, AUC',
+    ar: 'هندسة ميكانيكية، الجامعة الأمريكية بالقاهرة',
+  },
+};
+
+// Three organizers — replace the placeholder text and photo paths.
+const TEAM_MEMBERS = [
+  {
+    photo: '/img/member-1.png',
+    role: { en: 'Role / Position', ar: 'المنصب' },
+    name: { en: 'Member Name 1', ar: 'اسم العضو ١' },
+    desc: { en: 'Short description', ar: 'وصف مختصر' },
+  },
+  {
+    photo: '/img/member-2.png',
+    role: { en: 'Role / Position', ar: 'المنصب' },
+    name: { en: 'Member Name 2', ar: 'اسم العضو ٢' },
+    desc: { en: 'Short description', ar: 'وصف مختصر' },
+  },
+  {
+    photo: '/img/member-3.png',
+    role: { en: 'Role / Position', ar: 'المنصب' },
+    name: { en: 'Member Name 3', ar: 'اسم العضو ٣' },
+    desc: { en: 'Short description', ar: 'وصف مختصر' },
+  },
+];
+
+const LAST_SEASON = {
+  label: { en: 'Season 1', ar: 'الموسم الأول' }, // e.g. "Season 2025"
+  summary: {
+    en: 'A short summary of how last season went goes here.',
+    ar: 'ملخص قصير عن الموسم الماضي يُكتب هنا.',
+  },
+  // Headline numbers
+  stats: [
+    { value: '—', label: { en: 'Teams', ar: 'فريق' } },
+    { value: '—', label: { en: 'Countries', ar: 'دولة' } },
+    { value: '—', label: { en: 'Participants', ar: 'مشارك' } },
+    { value: '—', label: { en: 'Rounds', ar: 'جولات' } },
+  ],
+  // Best three teams, in order: 1st, 2nd, 3rd
+  topThree: [
+    { team: 'Team Name', country: 'Country', members: ['Member 1', 'Member 2', 'Member 3'], score: '—' },
+    { team: 'Team Name', country: 'Country', members: ['Member 1', 'Member 2', 'Member 3'], score: '—' },
+    { team: 'Team Name', country: 'Country', members: ['Member 1', 'Member 2', 'Member 3'], score: '—' },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/*  Small building blocks                                              */
+/* ------------------------------------------------------------------ */
+
+function Avatar({ src, alt }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <div
+        aria-hidden="true"
+        style={{
+          width: 90,
+          height: 90,
+          borderRadius: '50%',
+          margin: '0 auto 0.75rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: '2rem',
+          background: 'rgba(255,255,255,0.08)',
+        }}
+      >
+        👤
+      </div>
+    );
+  }
+  return <img src={src} alt={alt} className="team-member-avatar" onError={() => setFailed(true)} />;
+}
+
+function MemberCard({ photo, alt, role, name, desc }) {
+  return (
+    <div className="team-member-card">
+      <Avatar src={photo} alt={alt} />
+      <div className="team-member-role"><T {...role} /></div>
+      <div className="team-member-name"><T {...name} /></div>
+      <div className="team-member-desc"><T {...desc} /></div>
+    </div>
+  );
+}
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+/* ------------------------------------------------------------------ */
+/*  Page                                                               */
+/* ------------------------------------------------------------------ */
+
+export default function Organizers() {
+  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
+  const [loading, setLoading] = useState(false);
+  const { lang } = useLang();
+
+  const handleChange = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+
+  const handleSubmit = async e => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await api.post('/contact', form);
+      showToast('✅ ' + (lang === 'ar' ? 'تم إرسال رسالتك!' : 'Message sent! We\'ll get back to you soon.'));
+      setForm({ name: '', email: '', subject: '', message: '' });
+    } catch (err) {
+      console.error(err);
+      showToast('⚠️ ' + (lang === 'ar' ? 'فشل الإرسال. يرجى مراسلتنا مباشرة.' : 'Failed to send. Please email us directly.'), 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <>
+      {/* ---------- About the League ---------- */}
       <div className="glass-card">
         <h2 className="card-title">
           <T en="About Pharaohs' Fragments" ar="عن شظايا الفراعنة" />
@@ -34,6 +163,7 @@ export default function About() {
         </div>
       </div>
 
+      {/* ---------- Competition Format ---------- */}
       <div className="glass-card">
         <h2 className="card-title">
           <T en="Competition Format" ar="شكل المسابقة" />
@@ -78,6 +208,7 @@ export default function About() {
         </div>
       </div>
 
+      {/* ---------- International Eligibility ---------- */}
       <div className="glass-card">
         <h2 className="card-title">
           <T en="International Eligibility" ar="الأهلية الدولية" />
@@ -108,11 +239,18 @@ export default function About() {
         </div>
       </div>
 
-      <div className="glass-card">
+      {/* ---------- Organizers ---------- */}
+      <div className="glass-card" id="organizers">
         <h2 className="card-title">
-          <T en="About Us" ar="عن المنظمين" />
+          <T en="Organizers" ar="المنظمون" />
         </h2>
         <div className="card-content">
+          <p>
+            <T
+              en="Pharaohs' Fragments is brought to you by the IPhFL team, a group of dedicated physics enthusiasts committed to creating an exceptional educational experience."
+              ar="شظايا الفراعنة تُقدَّم إليكم بواسطة فريق IPhFL، مجموعة من المتحمسين للفيزياء المُخلصين لإرساء تجربة تعليمية استثنائية تجمع بين العلم والتراث."
+            />
+          </p>
           <p>
             <T
               en="We are a group of passionate students from Egypt who share a love for science and our country's rich history, working under the supervision of Dr. Mohamed Ali. Our team came together with the vision of creating a unique educational experience that would inspire students worldwide to explore the wonders of physics."
@@ -126,7 +264,177 @@ export default function About() {
             />
           </p>
         </div>
+
+        {/* Supervisor */}
+        <MemberCard
+          photo={SUPERVISOR.photo}
+          alt={SUPERVISOR.alt}
+          role={SUPERVISOR.role}
+          name={SUPERVISOR.name}
+          desc={SUPERVISOR.desc}
+        />
+
+        {/* Three organizing members */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: '1rem',
+            marginTop: '1rem',
+          }}
+        >
+          {TEAM_MEMBERS.map((m, i) => (
+            <MemberCard key={i} photo={m.photo} alt={m.name.en} role={m.role} name={m.name} desc={m.desc} />
+          ))}
+        </div>
+
+        <p style={{ textAlign: 'center', color: 'var(--text-muted)', marginTop: '1rem', fontSize: '0.9rem' }}>
+          <T
+            en="The IPhFL Team — Organized by passionate students under expert supervision"
+            ar="فريق IPhFL — منظم من قبل طلاب متحمسين تحت إشراف خبراء"
+          />
+        </p>
+      </div>
+
+      {/* ---------- Last Season ---------- */}
+      <div className="glass-card" id="last-season">
+        <h2 className="card-title">
+          <T en="Last Season" ar="الموسم الماضي" /> — <T {...LAST_SEASON.label} />
+        </h2>
+        <div className="card-content">
+          <p><T {...LAST_SEASON.summary} /></p>
+        </div>
+
+        {/* Headline numbers */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+            gap: '1rem',
+            textAlign: 'center',
+            margin: '1rem 0',
+          }}
+        >
+          {LAST_SEASON.stats.map((s, i) => (
+            <div key={i}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 700 }}>{s.value}</div>
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}><T {...s.label} /></div>
+            </div>
+          ))}
+        </div>
+
+        {/* Best three teams */}
+        <h3><T en="Top Three Teams" ar="أفضل ثلاث فرق" /></h3>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: '1rem',
+            marginTop: '0.5rem',
+          }}
+        >
+          {LAST_SEASON.topThree.map((t, i) => (
+            <div key={i} className="team-member-card">
+              <div style={{ fontSize: '2.5rem' }} aria-hidden="true">{MEDALS[i]}</div>
+              <div className="team-member-role">
+                <T
+                  en={['1st Place', '2nd Place', '3rd Place'][i]}
+                  ar={['المركز الأول', 'المركز الثاني', 'المركز الثالث'][i]}
+                />
+              </div>
+              <div className="team-member-name">{t.team}</div>
+              <div className="team-member-desc">{t.country}</div>
+              <div style={{ marginTop: '0.5rem', fontSize: '0.9rem' }}>{t.members.join(' • ')}</div>
+              <div style={{ marginTop: '0.5rem', fontWeight: 600 }}>
+                <T en="Score" ar="الدرجة" />: {t.score}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ---------- Contact ---------- */}
+      <div className="glass-card">
+        <h2 className="card-title">
+          <T en="Contact Us" ar="اتصل بنا" />
+        </h2>
+
+        <div className="contact-info">
+          <h3><T en="General Inquiries" ar="استفسارات عامة" /></h3>
+          <p>
+            Email:{' '}
+            <a href="mailto:support@pharaohleague.org">support@pharaohleague.org</a>
+          </p>
+        </div>
+
+        <ContactForm
+          form={form}
+          loading={loading}
+          onChange={handleChange}
+          onSubmit={handleSubmit}
+        />
       </div>
     </>
+  );
+}
+
+export function ContactForm({ form, loading, onChange, onSubmit }) {
+  const { lang } = useLang();
+  const p = (en, ar) => lang === 'ar' ? ar : en;
+
+  return (
+    <form onSubmit={onSubmit}>
+      <div className="form-group">
+        <label className="form-label">{p('Your Name', 'اسمك')}</label>
+        <input
+          className="form-input"
+          type="text"
+          name="name"
+          value={form.name}
+          onChange={onChange}
+          placeholder={p('Full name', 'الاسم الكامل')}
+          required
+        />
+      </div>
+      <div className="form-group">
+        <label className="form-label">{p('Your Email', 'بريدك الإلكتروني')}</label>
+        <input
+          className="form-input"
+          type="email"
+          name="email"
+          value={form.email}
+          onChange={onChange}
+          placeholder="you@example.com"
+          required
+        />
+      </div>
+      <div className="form-group">
+        <label className="form-label">{p('Subject', 'الموضوع')}</label>
+        <input
+          className="form-input"
+          type="text"
+          name="subject"
+          value={form.subject}
+          onChange={onChange}
+          placeholder={p('What is this about?', 'موضوع رسالتك')}
+          required
+        />
+      </div>
+      <div className="form-group">
+        <label className="form-label">{p('Message', 'الرسالة')}</label>
+        <textarea
+          className="form-textarea"
+          name="message"
+          value={form.message}
+          onChange={onChange}
+          rows={5}
+          placeholder={p('Your message here...', 'اكتب رسالتك هنا...')}
+          required
+        />
+      </div>
+      <button className="submit-btn" type="submit" disabled={loading}>
+        {loading ? p('Sending…', 'جاري الإرسال…') : p('Send Message', 'إرسال الرسالة')}
+      </button>
+    </form>
   );
 }

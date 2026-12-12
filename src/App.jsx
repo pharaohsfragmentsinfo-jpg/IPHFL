@@ -34,14 +34,12 @@ export default function App() {
         <div className="container">
           <Routes>
             <Route path="/"              element={<Home />} />
-            <Route path="/about"         element={<About />} />
-            <Route path="/meet-us"       element={<MeetUs />} />
+            <Route path="/about"         element={<About />} /> 
             <Route path="/timeline"      element={<Timeline />} />
             <Route path="/partners"      element={<PartnersAndPrizes />} />
             <Route path="/competition"   element={<ProtectedRoute><Competition /></ProtectedRoute>} />
             <Route path="/faq"           element={<FAQ />} />
             <Route path="/ambassador"    element={<Ambassador />} />
-            <Route path="/certificate"   element={<GetCertificate />} />
             <Route path="/login"         element={<Login />} />
             <Route path="/admin"         element={<Admin />} />
             {/* Redirect old register link to competition */}

@@ -4,22 +4,12 @@ import { useLang } from "../context/LanguageContext.jsx";
 import { useExamAuth } from "../context/ExamAuthContext.jsx";
 
 const NAV_ITEMS = [
-  { to: "/", en: "Home", ar: "الرئيسية" },
-  { to: "/about", en: "About", ar: "عن الدوري" },
-  { to: "/meet-us", en: "Meet Us", ar: "تعرف علينا" },
+  { to: "/", en: "Home", ar: "الرئيسية" },  { to: "/about", en: "About", ar: "عن الدوري" },
   { to: "/timeline", en: "Timeline", ar: "الجدول الزمني" },
   { to: "/partners", en: "Partners & Prizes", ar: "الشركاء والجوائز" },
   { to: "/ambassador", en: "Ambassadors", ar: "السفراء" },
-  { to: "/competition", en: "Competition", ar: "المسابقة" },
-
-  {
-    href: "/certificate.html",
-    external: true,
-    en: "Get Your Certificate",
-    ar: "استخرج شهادتك",
-  },
-
   { to: "/faq", en: "FAQ", ar: "الأسئلة الشائعة" },
+  { to: "/competition", en: "Register Now", ar: "قدم الآن" }
 ];
 
 export default function Navbar() {
