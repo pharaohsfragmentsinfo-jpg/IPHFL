@@ -1,10 +1,5 @@
 import { useState, useEffect } from 'react';
-import {
-  collection, addDoc, getDocs, query, where,
-  orderBy, serverTimestamp, doc, updateDoc, increment,
-} from 'firebase/firestore';
-import { signInAnonymously } from 'firebase/auth';
-import { db, auth } from '../firebase.js';
+import { api } from '../api.js';
 import { showToast } from '../components/Toast.jsx';
 import { useLang } from '../context/LanguageContext.jsx';
 
@@ -12,11 +7,6 @@ const RECAPTCHA_SITE_KEY = '6LeCwYwsAAAAABCeRRqfvzAAk5tba3yWoepWuTeO';
 const LS_KEY = 'iphfl_ambassador';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
-async function ensureAuth() {
-  if (auth.currentUser) return;
-  await signInAnonymously(auth);
-}
-
 async function getRecaptchaToken(action = 'ambassador') {
   return new Promise((resolve) => {
     if (!window.grecaptcha) { resolve(null); return; }
@@ -25,12 +15,6 @@ async function getRecaptchaToken(action = 'ambassador') {
         .then(resolve).catch(() => resolve(null));
     });
   });
-}
-
-function generateCode(name) {
-  const prefix = name.trim().replace(/\s+/g, '').slice(0, 4).toUpperCase();
-  const suffix = Math.floor(1000 + Math.random() * 9000);
-  return `${prefix}${suffix}`;
 }
 
 function getReferralUrl(code) {
@@ -183,21 +167,16 @@ function RetrieveForm({ onFound }) {
     setError('');
     setLoading(true);
     try {
-      await ensureAuth();
-      const snap = await getDocs(
-        query(collection(db, 'ambassadors'), where('email', '==', email.trim().toLowerCase()))
-      );
-      if (snap.empty) {
+      const { ambassador: data } = await api.post('/ambassadors/lookup', { email });
+      saveToStorage(data);
+      onFound(data);
+      showToast(`Welcome back, ${data.name}!`);
+    } catch (err) {
+      if (err.status === 404) {
         setError(p('No ambassador found with that email. Did you sign up yet?', 'لم يتم العثور على سفير بهذا البريد. هل سجّلت من قبل؟'));
       } else {
-        const data = { id: snap.docs[0].id, ...snap.docs[0].data() };
-        saveToStorage(data);
-        onFound(data);
-        showToast(`Welcome back, ${data.name}!`);
+        setError(err.message || p('Something went wrong. Please try again.', 'حدث خطأ. يرجى المحاولة مرة أخرى.'));
       }
-    } catch (err) {
-      console.error(err);
-      setError(p('Something went wrong. Please try again.', 'حدث خطأ. يرجى المحاولة مرة أخرى.'));
     } finally {
       setLoading(false);
     }
@@ -253,62 +232,16 @@ function SignupForm({ onSuccess }) {
     setError('');
     setLoading(true);
     try {
-      const token = await getRecaptchaToken('ambassador');
-      if (!token) {
-        setError(p('reCAPTCHA failed. Please refresh the page and try again.', 'فشل التحقق. يرجى تحديث الصفحة.'));
-        setLoading(false);
-        return;
-      }
-
-      await ensureAuth();
-      const emailLower = form.email.trim().toLowerCase();
-
-      // Email already exists → retrieve instead of creating
-      const existing = await getDocs(
-        query(collection(db, 'ambassadors'), where('email', '==', emailLower))
-      );
-      if (!existing.empty) {
-        const data = { id: existing.docs[0].id, ...existing.docs[0].data() };
-        saveToStorage(data);
-        onSuccess(data);
-        showToast(`Welcome back, ${data.name}! Here's your existing link.`);
-        return;
-      }
-
-      // Generate unique code
-      let code = generateCode(form.name);
-      for (let i = 0; i < 5; i++) {
-        const snap = await getDocs(query(collection(db, 'ambassadors'), where('code', '==', code)));
-        if (snap.empty) break;
-        code = generateCode(form.name);
-      }
-
-      const payload = {
-        name:       form.name.trim(),
-        email:      emailLower,
-        school:     form.school.trim(),
-        country:    form.country.trim(),
-        instagram:  form.instagram.trim(),
-        code,
-        ref_count:  0,
-        recaptcha:  token,
-        created_at: serverTimestamp(),
-      };
-
-      const docRef = await addDoc(collection(db, 'ambassadors'), payload);
-      const fullData = { id: docRef.id, ...payload, ref_count: 0 };
-      saveToStorage(fullData);
-      onSuccess(fullData);
-      showToast("✅ You're an IPhFL Ambassador! Your unique link is ready.");
-
+      const recaptchaToken = await getRecaptchaToken('ambassador');
+      const { ambassador, existing } = await api.post('/ambassadors/signup', { ...form, recaptchaToken });
+      saveToStorage(ambassador);
+      onSuccess(ambassador);
+      showToast(existing
+        ? `Welcome back, ${ambassador.name}! Here's your existing link.`
+        : "✅ You're an IPhFL Ambassador! Your unique link is ready.");
     } catch (err) {
       console.error(err);
-      const code = err?.code || '';
-      if (code === 'permission-denied') {
-        setError(p('Permission denied — please update your Firestore security rules.', 'تم رفض الإذن — يرجى تحديث قواعد Firestore.'));
-      } else {
-        setError(p(`Error: ${code || 'unknown'}. Check browser console for details.`, `خطأ: ${code || 'unknown'}.`));
-      }
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -375,18 +308,11 @@ export default function Ambassador() {
     // Re-fetch from Firestore to get the latest ref_count
     (async () => {
       try {
-        await ensureAuth();
-        const snap = await getDocs(
-          query(collection(db, 'ambassadors'), where('code', '==', saved.code))
-        );
-        if (!snap.empty) {
-          setMyAmbassador({ id: snap.docs[0].id, ...snap.docs[0].data() });
-        } else {
-          clearStorage(); // stale record, clear it
-        }
-      } catch {
-        // Offline or error — still show from localStorage with last known count
-        setMyAmbassador(saved);
+        const { ambassador } = await api.post('/ambassadors/lookup', { code: saved.code });
+        setMyAmbassador(ambassador);
+      } catch (err) {
+        if (err.status === 404) clearStorage(); // stale record
+        else setMyAmbassador(saved); // offline — show last known data
       }
     })();
   }, []);
@@ -394,8 +320,8 @@ export default function Ambassador() {
   const loadLeaderboard = async () => {
     setLbLoading(true);
     try {
-      const snap = await getDocs(query(collection(db, 'ambassadors'), orderBy('ref_count', 'desc')));
-      setLeaderboard(snap.docs.map(d => ({ id: d.id, ...d.data() })).slice(0, 20));
+      const { leaderboard } = await api.get('/ambassadors/leaderboard');
+      setLeaderboard(leaderboard);
     } catch (err) { console.error(err); }
     finally { setLbLoading(false); }
   };
@@ -594,13 +520,7 @@ export default function Ambassador() {
 export async function trackReferral(code) {
   if (!code) return;
   try {
-    const snap = await getDocs(
-      query(collection(db, 'ambassadors'), where('code', '==', code.toUpperCase()))
-    );
-    if (snap.empty) return;
-    await updateDoc(doc(db, 'ambassadors', snap.docs[0].id), {
-      ref_count: increment(1),
-    });
+    await api.post('/ambassadors/referral', { code });
   } catch (err) {
     console.warn('Referral tracking failed:', err);
   }

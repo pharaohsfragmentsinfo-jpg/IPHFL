@@ -1,15 +1,14 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useLang, t } from '../context/LanguageContext';
 import { useExamAuth } from '../context/ExamAuthContext';
 import AuthInput from '../components/AuthInput';
 import AuthButton from '../components/AuthButton';
-import { sanitizeInput, loginRateLimiter } from '../security';
 import {
   teamLogin,
   subscribeExamConfig,
   getExamWindowStatus,
-  EXAM_DURATION_MINUTES
+  serverNow
 } from '../examAuth';
 
 function formatCountdown(ms) {
@@ -33,14 +32,16 @@ export default function Login() {
   const [error, setError] = useState('');
 
   const [startTime, setStartTime] = useState(null);
-  const [now, setNow] = useState(new Date());
+  const [duration, setDuration] = useState(75);
+  const [now, setNow] = useState(serverNow());
   const [configLoaded, setConfigLoaded] = useState(false);
 
   // Live-subscribe to exam config so this updates instantly if the admin
   // sets/changes the start time while someone is on this page.
   useEffect(() => {
-    const unsub = subscribeExamConfig(({ startTime }) => {
+    const unsub = subscribeExamConfig(({ startTime, durationMinutes }) => {
       setStartTime(startTime);
+      setDuration(durationMinutes);
       setConfigLoaded(true);
     });
     return unsub;
@@ -48,36 +49,28 @@ export default function Login() {
 
   // Tick every second for the countdown display.
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
+    const id = setInterval(() => setNow(serverNow()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  const windowStatus = configLoaded ? getExamWindowStatus(startTime) : 'loading';
-  const examEnd = startTime ? new Date(startTime.getTime() + EXAM_DURATION_MINUTES * 60 * 1000) : null;
+  const windowStatus = configLoaded ? getExamWindowStatus(startTime, duration) : 'loading';
+  const examEnd = startTime ? new Date(startTime.getTime() + duration * 60 * 1000) : null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    const sanitizedTeam = sanitizeInput(teamName);
-    const sanitizedEmail = sanitizeInput(email);
-
-    if (!sanitizedTeam) {
+    if (!teamName.trim()) {
       setError(t('Please enter your team name.', 'يرجى إدخال اسم الفريق.', lang));
       return;
     }
 
-    if (loginRateLimiter.isRateLimited('exam_login_attempt')) {
-      setError(t('Too many attempts. Please try again later.', 'محاولات كثيرة جداً. يرجى المحاولة مرة أخرى لاحقاً.', lang));
-      return;
-    }
-
     setLoading(true);
-    const result = await teamLogin(sanitizedTeam, sanitizedEmail);
+    const result = await teamLogin(teamName, email);
     setLoading(false);
 
     if (result.success) {
-      startSession(result.team, result.isAdmin);
+      startSession(result.team, result.token);
       const dest = location.state?.from?.pathname || '/competition';
       navigate(dest, { replace: true });
     } else {

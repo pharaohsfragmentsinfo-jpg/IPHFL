@@ -1,16 +1,53 @@
-# React + Vite
+# Pharaohs' Fragments (IPhFL) website
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + Vite front end, with a small backend (`server/`, exposed as `/api/*`) that owns all data and secrets.
 
-Currently, two official plugins are available:
+## Run it locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Requires [Node.js](https://nodejs.org) 20.12 or newer.
 
-## React Compiler
+```bash
+npm install
+npm run setup     # creates .env with fresh secrets and prints your admin code
+npm run dev       # http://localhost:5173
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+That's it - no Firebase account needed locally. Data is stored in `server/.data/db.json` (git-ignored).
 
-## Expanding the ESLint configuration
+| What | Where |
+|---|---|
+| Website | http://localhost:5173 |
+| Team login (demo) | team name `Demo Team`, email `demo@example.com` |
+| Admin dashboard | http://localhost:5173/admin (code is in `.env` → `ADMIN_CODE`) |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The exam only accepts logins inside its time window. Open `/admin` → **Exam Timer**, set a start time a few minutes in the past, then log in as the demo team.
+
+## Project layout
+
+```
+api/[...path].js      Vercel serverless entry (forwards to server/router.js)
+server/router.js      All API endpoints (login, answers, admin, contact, ambassadors)
+server/store.js       Database layer: local JSON file  <->  Firestore (Admin SDK)
+server/lib.js         Signed session tokens, rate limiting, helpers
+server/questions.js   Question bank logic (answers never leave the server)
+server/data/          questions.json  (private: contains the answers)
+src/                  React app (pages, components, api.js, examAuth.js)
+scripts/              setup, import-teams, export-registrations
+firestore.rules       Deny-all: browsers cannot touch the database
+```
+
+## Production (Vercel + Firestore)
+
+1. Firebase console → Project settings → Service accounts → **Generate new private key**.
+2. In Vercel → Project → Environment Variables add:
+   - `FIREBASE_SERVICE_ACCOUNT` = the JSON file's contents (or its base64)
+   - `SESSION_SECRET` = a long random string
+   - `ADMIN_CODE` = your admin code (choose a new, strong one)
+   - `RECAPTCHA_SECRET` (optional) = reCAPTCHA v3 secret key
+3. Deploy the deny-all rules: `firebase deploy --only firestore:rules`.
+4. Import the teams: put the key in `.env` (`FIREBASE_SERVICE_ACCOUNT_FILE=serviceAccountKey.json`) and run
+   `npm run import-teams -- registrations.xlsx`.
+
+## Security model
+
+See [SECURITY.md](SECURITY.md). In short: the browser never reads Firestore, answers are checked on the server, and admin features need a server-verified code.

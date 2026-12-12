@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+﻿import { Routes, Route } from 'react-router-dom';
 import { useEffect } from 'react';
 import { useLang } from './context/LanguageContext.jsx';
 import { ExamAuthProvider } from './context/ExamAuthContext.jsx';
@@ -16,7 +16,7 @@ import FAQ from './pages/FAQ.jsx';
 import Ambassador from './pages/Ambassador.jsx';
 import Competition from './pages/Competition.jsx';
 import Login from './pages/Login.jsx';
-import FinishSignIn from './pages/FinishSignIn.jsx';
+import Admin from './pages/Admin.jsx';
 import GetCertificate from './pages/GetCertificate.jsx';
 
 export default function App() {
@@ -43,7 +43,7 @@ export default function App() {
             <Route path="/ambassador"    element={<Ambassador />} />
             <Route path="/certificate"   element={<GetCertificate />} />
             <Route path="/login"         element={<Login />} />
-            <Route path="/finishSignIn"  element={<FinishSignIn />} />
+            <Route path="/admin"         element={<Admin />} />
             {/* Redirect old register link to competition */}
             <Route path="/register"      element={<ProtectedRoute><Competition /></ProtectedRoute>} />
           </Routes>

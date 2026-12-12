@@ -1,14 +1,12 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 
-const STORAGE_KEY = 'exam_session_v1';
+const STORAGE_KEY = 'exam_session_v2';
 const ExamAuthContext = createContext();
 
-function normTeamKey(name) {
-  return (name || '').toString().trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
+// session = { team_name, team_key, token }. The token is signed by the server;
+// the server (not this browser) decides what it is allowed to do.
 export function ExamAuthProvider({ children }) {
-  const [session, setSession] = useState(null); // { team_name, team_key, isAdmin }
+  const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -21,13 +19,8 @@ export function ExamAuthProvider({ children }) {
     setLoading(false);
   }, []);
 
-  const startSession = (team, isAdmin) => {
-    const newSession = {
-      team_name: team.team_name,
-      team_key: team.team_key || normTeamKey(team.team_name),
-      isAdmin: !!isAdmin,
-      loggedInAt: Date.now(),
-    };
+  const startSession = (team, token) => {
+    const newSession = { team_name: team.team_name, team_key: team.team_key, token };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(newSession));
     setSession(newSession);
   };

@@ -1,141 +1,69 @@
-import { db } from './firebase';
-import {
-  doc, getDoc, setDoc, collection, serverTimestamp, onSnapshot
-} from 'firebase/firestore';
+import { api, ApiError } from './api';
 
-// ─── CONFIG ─────────────────────────────────────────────────────────────────
-// Master override code: typed into the "Team Name" field on the login page.
-// Bypasses BOTH the team/email check and the exam time window.
-// Change this if you suspect it has leaked.
-export const MASTER_CODE = '106060';
+export const EXAM_DURATION_MINUTES_DEFAULT = 75;
 
-// Firestore doc that stores when the exam window opens. Editable live from
-// the Admin Dashboard — no redeploy needed.
-const CONFIG_DOC = doc(db, 'exam_config', 'main');
-export const EXAM_DURATION_MINUTES = 75;
-
-function normTeamKey(name) {
-  return (name || '').toString().trim().toLowerCase().replace(/\s+/g, ' ');
-}
-function normEmail(email) {
-  return (email || '').toString().trim().toLowerCase();
+// Difference between the server clock and this browser's clock, so exam
+// countdowns follow the server even if the visitor's clock is wrong.
+let serverOffsetMs = 0;
+export const serverNow = () => new Date(Date.now() + serverOffsetMs);
+function syncClock(serverNowIso) {
+  if (serverNowIso) serverOffsetMs = new Date(serverNowIso).getTime() - Date.now();
 }
 
 // ─── EXAM WINDOW ────────────────────────────────────────────────────────────
-
-// Reads the configured start time. Returns null if not set yet.
 export async function getExamConfig() {
-  const snap = await getDoc(CONFIG_DOC);
-  if (!snap.exists()) return { startTime: null };
-  const data = snap.data();
-  return { startTime: data.startTime ? data.startTime.toDate() : null };
+  const cfg = await api.get('/exam-config');
+  syncClock(cfg.serverNow);
+  return {
+    startTime: cfg.startTime ? new Date(cfg.startTime) : null,
+    durationMinutes: cfg.durationMinutes || EXAM_DURATION_MINUTES_DEFAULT,
+  };
 }
 
-// Subscribe to live changes (used so the login page updates immediately if
-// the admin sets/changes the start time while someone is sitting on the page).
+// Polls the server (every 10s) so pages update if the admin changes the start time.
 export function subscribeExamConfig(callback) {
-  return onSnapshot(CONFIG_DOC, (snap) => {
-    if (!snap.exists()) {
-      callback({ startTime: null });
-    } else {
-      const data = snap.data();
-      callback({ startTime: data.startTime ? data.startTime.toDate() : null });
-    }
-  });
-}
-
-// Admin-only write: set the exam start time (Date object).
-export async function setExamStartTime(date) {
-  await setDoc(CONFIG_DOC, { startTime: date }, { merge: true });
+  let stopped = false;
+  const tick = async () => {
+    try {
+      const cfg = await getExamConfig();
+      if (!stopped) callback(cfg);
+    } catch { /* keep the last known value */ }
+  };
+  tick();
+  const id = setInterval(tick, 10000);
+  return () => { stopped = true; clearInterval(id); };
 }
 
 // Returns 'not_started' | 'open' | 'closed'
-export function getExamWindowStatus(startTime) {
+export function getExamWindowStatus(startTime, durationMinutes = EXAM_DURATION_MINUTES_DEFAULT) {
   if (!startTime) return 'not_started';
-  const now = new Date();
-  const end = new Date(startTime.getTime() + EXAM_DURATION_MINUTES * 60 * 1000);
+  const now = serverNow();
+  const end = new Date(startTime.getTime() + durationMinutes * 60000);
   if (now < startTime) return 'not_started';
   if (now > end) return 'closed';
   return 'open';
 }
 
-// ─── TEAM LOGIN ─────────────────────────────────────────────────────────────
-
-/**
- * Attempts to log a team in.
- * Returns { success: true, team, isAdmin } or { success: false, error }.
- */
-export async function teamLogin(teamNameInput, emailInput) {
-  const teamNameRaw = (teamNameInput || '').toString().trim();
-  const email = normEmail(emailInput);
-
-  // Master override: typed as the "team name", bypasses everything.
-  if (teamNameRaw === MASTER_CODE) {
-    return { success: true, isAdmin: true, team: { team_name: 'ADMIN', team_key: 'admin' } };
+// ─── TEAM LOGIN & QUIZ ──────────────────────────────────────────────────────
+/** Returns { success: true, team, token } or { success: false, error }. */
+export async function teamLogin(teamName, email) {
+  try {
+    const { token, team } = await api.post('/login', { teamName, email });
+    return { success: true, token, team };
+  } catch (err) {
+    return { success: false, error: err.message };
   }
-
-  if (!teamNameRaw) {
-    return { success: false, error: 'Please enter your team name.' };
-  }
-  if (!email) {
-    return { success: false, error: 'Please enter your email.' };
-  }
-
-  // Check the exam window before doing anything else (admin code above
-  // already bypassed this check by returning early).
-  const { startTime } = await getExamConfig();
-  const status = getExamWindowStatus(startTime);
-  if (status === 'not_started') {
-    return { success: false, error: 'The exam has not started yet. Please wait for the start time to be announced.' };
-  }
-  if (status === 'closed') {
-    return { success: false, error: 'The exam login window has closed. No further entries are accepted.' };
-  }
-
-  const teamKey = normTeamKey(teamNameRaw);
-  const ref = doc(db, 'teams', encodeURIComponent(teamKey));
-  const snap = await getDoc(ref);
-
-  if (!snap.exists()) {
-    return { success: false, error: 'Team not found. Please check your team name and try again.' };
-  }
-
-  const team = snap.data();
-  if (!team.emails || !team.emails.includes(email)) {
-    return { success: false, error: 'That email does not match any member of this team.' };
-  }
-
-  return { success: true, isAdmin: false, team };
 }
 
-// ─── PROGRESS TRACKING ──────────────────────────────────────────────────────
+export const fetchQuestions = (token) => api.get('/questions', token).then((d) => d.items);
+export const fetchProgress = (token) => api.get('/progress', token).then((d) => d.answers);
+export const submitAnswer = (token, id, answer) => api.post('/answer', { id, answer }, token);
 
-/**
- * Marks a question as answered/unanswered for a team. Stored at
- * progress/{team_key} as a map of { [questionId]: { status, answeredAt } }
- */
-export async function saveQuestionProgress(teamKey, questionId, status, answer, attempts) {
-  const ref = doc(db, 'progress', encodeURIComponent(teamKey));
-  await setDoc(ref, {
-    team_key: teamKey,
-    updated_at: serverTimestamp(),
-    answers: {
-      [questionId]: { status, answer, attempts, answeredAt: serverTimestamp() }
-    }
-  }, { merge: true });
-}
+// ─── ADMIN ──────────────────────────────────────────────────────────────────
+export const adminLogin = (code) => api.post('/admin/login', { code }).then((d) => d.token);
+export const fetchAdminOverview = (token) =>
+  api.get('/admin/overview', token).then((d) => { syncClock(d.exam.serverNow); return d; });
+export const setExamStartTime = (token, date) =>
+  api.put('/admin/exam-config', { startTime: date ? date.toISOString() : null }, token);
 
-export async function getTeamProgress(teamKey) {
-  const ref = doc(db, 'progress', encodeURIComponent(teamKey));
-  const snap = await getDoc(ref);
-  return snap.exists() ? snap.data() : null;
-}
-
-// Live subscription to ALL teams' progress, for the admin dashboard.
-export function subscribeAllProgress(callback) {
-  return onSnapshot(collection(db, 'progress'), (snap) => {
-    const all = {};
-    snap.forEach(d => { all[d.id] = d.data(); });
-    callback(all);
-  });
-}
+export { ApiError };

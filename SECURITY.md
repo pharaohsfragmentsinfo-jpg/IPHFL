@@ -1,40 +1,32 @@
-# Security Architecture for Pharaohs' Fragments
+# Security
 
-This document outlines the security measures implemented in the application.
+## What was wrong (before)
 
-## Authentication Strategy
+| Problem | Effect |
+|---|---|
+| Firestore rules allowed `write: if true` on `exam_config` and `progress` | Anyone could change the exam start time or fake any team's progress |
+| `teams` readable by anyone who knew a team name | Member emails exposed; login "check" ran in the browser |
+| `registrations` readable by any (anonymous) signed-in visitor | Full participant list (names, emails, schools) could be dumped |
+| Correct answers and story shipped inside the JS bundle (`storyData.json`) | Every answer visible via DevTools before the exam |
+| Admin code (`20202062055`) and master code (`106060`) hard-coded in client code | Anyone reading the bundle gets admin + login bypass |
+| Ambassador e-mails / reCAPTCHA token written straight to the database by the browser | Spam, data scraping, no server-side verification |
 
-We implemented a **Passwordless Email Link Authentication** system using Firebase Auth.
+## How it works now
 
-### Why Passwordless?
-1. **Mitigates Brute Force & Credential Stuffing**: There are no passwords to guess, steal, or leak.
-2. **Eliminates Password Reuse**: Users often reuse passwords across sites. By removing the password, a breach elsewhere cannot compromise an account here.
-3. **Phishing Resistance**: The magic link can only be used once, and its destination URL is strictly whitelisted in the Firebase console.
+- **Firestore rules deny everything** (`firestore.rules`). Only the server (Firebase Admin SDK) can reach the data.
+- **Server-side answer checking.** `POST /api/answer` compares against `server/data/questions.json`; the browser only receives the story, the questions, and the result. Hints and the reveal-after-3-tries come from the server too.
+- **Signed sessions.** Team login returns an HMAC-signed token (8 h). Admin login uses `ADMIN_CODE` from the server environment (timing-safe comparison, 5 tries / 15 min / IP).
+- **Exam window enforced on the server** for login, questions and answers.
+- **Generic login errors** ("Team name or email is incorrect") so team names/emails can't be enumerated.
+- **Rate limiting** on login, answers, contact form, ambassador endpoints (in-memory, per server instance; add a WAF for heavy traffic).
+- **Public endpoints return minimal data** (leaderboard has no emails or codes).
+- **Input validation / length limits** on every endpoint; no `dangerouslySetInnerHTML`.
+- **Secrets live in env vars** (`.env` is git-ignored; see `.env.example`).
 
-## Optional OTP Module
+## Do this now (the old values are in git history and must be treated as leaked)
 
-The OTP module is designed as an extra layer of verification, not as a primary authentication mechanism.
-
-### Security Features:
-- **Hashing**: OTPs and Emails are never stored in plaintext in the database. They are hashed using SHA-256 before storage.
-- **Expiration**: OTPs expire automatically after 10 minutes.
-- **One-Time Use**: OTPs are marked as `used: true` immediately after successful verification.
-- **Attempt Limits**: OTPs are invalidated after 5 failed attempts.
-
-## Rate Limiting
-
-Client-side rate limiting is implemented to prevent abuse:
-- **Login Links**: Maximum of 5 requests per 15 minutes per user.
-- **OTP Requests**: Maximum of 3 requests per 1 minute per user.
-
-*Note: For production environments, these should be supplemented with server-side rate limits (e.g., via Cloud Functions or a WAF).*
-
-## XSS & CSRF Protection
-
-- **XSS (Cross-Site Scripting)**: The application relies on React's automatic HTML escaping. We strictly avoid `dangerouslySetInnerHTML`.
-- **Input Sanitization**: A generic `sanitizeInput` utility is provided to strip potentially harmful characters from string inputs before processing.
-- **CSRF (Cross-Site Request Forgery)**: The application uses Firebase Auth, which automatically manages session tokens via IndexedDB/LocalStorage, mitigating traditional cookie-based CSRF attacks. A manual `generateCSRFToken` utility is provided for custom API endpoints if needed.
-
-## Consistency & Trust
-
-Maintaining the existing design system (Egyptian-themed dark UI, gold accents, Cinzel typography) across the new authentication pages is not just a UX requirement; it's a security feature. Consistent branding helps users verify they are on the genuine application and not a phishing site.
+1. Deploy the new `firestore.rules` (`firebase deploy --only firestore:rules`).
+2. Set a **new** `ADMIN_CODE` and `SESSION_SECRET`. Never reuse `20202062055` or `106060`.
+3. Disable **Anonymous** sign-in in Firebase console → Authentication (no longer used) and restrict the old Web API key.
+4. The question answers were public. If the exam hasn't happened yet, **change the questions/answers** in `server/data/questions.json`.
+5. Review `registrations` / `teams` / `ambassadors` in Firestore for tampering made while rules were open.

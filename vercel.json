@@ -1,7 +1,12 @@
 {
+  "functions": {
+    "api/**": {
+      "includeFiles": "server/data/**"
+    }
+  },
   "rewrites": [
     {
-      "source": "/((?!assets/).*)",
+      "source": "/((?!assets/|api/).*)",
       "destination": "/index.html"
     }
   ]

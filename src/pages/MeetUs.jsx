@@ -1,18 +1,11 @@
 import { useState } from 'react';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { signInAnonymously } from 'firebase/auth';
-import { db, auth } from '../firebase.js';
+import { api } from '../api.js';
 import { showToast } from '../components/Toast.jsx';
 import { useLang } from '../context/LanguageContext.jsx';
 
 function T({ en, ar }) {
   const { lang } = useLang();
   return lang === 'ar' ? ar : en;
-}
-
-async function ensureAuth() {
-  if (auth.currentUser) return;
-  await signInAnonymously(auth);
 }
 
 export default function MeetUs() {
@@ -26,11 +19,7 @@ export default function MeetUs() {
     e.preventDefault();
     setLoading(true);
     try {
-      await ensureAuth();
-      await addDoc(collection(db, 'contact_messages'), {
-        ...form,
-        submitted_at: serverTimestamp(),
-      });
+      await api.post('/contact', form);
       showToast('✅ ' + (lang === 'ar' ? 'تم إرسال رسالتك!' : 'Message sent! We\'ll get back to you soon.'));
       setForm({ name: '', email: '', subject: '', message: '' });
     } catch (err) {
