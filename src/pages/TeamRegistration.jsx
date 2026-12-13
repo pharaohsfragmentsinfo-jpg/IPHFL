@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useLang, t } from "../context/LanguageContext";
 import AuthInput from "../components/AuthInput";
 import AuthButton from "../components/AuthButton";
@@ -36,14 +36,18 @@ const labelStyle = {
 export default function TeamRegistration({ onRegister }) {
   const { lang } = useLang();
 
-  // Registration steps
+  const translate = (en, ar) => t(en, ar, lang);
+
+  // Steps
   const [step, setStep] = useState(1);
 
   // Team information
   const [teamName, setTeamName] = useState("");
+  const [teamPassword, setTeamPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [membersCount, setMembersCount] = useState(2);
 
-  // Team members
+  // Members
   const [members, setMembers] = useState([
     createEmptyMember(),
     createEmptyMember(),
@@ -53,12 +57,8 @@ export default function TeamRegistration({ onRegister }) {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  useEffect(() => {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-  }, []);
+
+  // Update team members count
   const updateMemberCount = (count) => {
     const newCount = Number(count);
 
@@ -76,6 +76,7 @@ export default function TeamRegistration({ onRegister }) {
     });
   };
 
+  // Update individual member
   const updateMember = (index, field, value) => {
     setMembers((prev) =>
       prev.map((member, i) =>
@@ -89,22 +90,45 @@ export default function TeamRegistration({ onRegister }) {
     }));
   };
 
+  // Validate team information
   const validateTeamInfo = () => {
     const newErrors = {};
 
     if (!teamName.trim()) {
-      newErrors.teamName = t(
+      newErrors.teamName = translate(
         "Please enter your team name.",
         "يرجى إدخال اسم الفريق.",
-        lang,
       );
     }
 
     if (membersCount < MIN_MEMBERS || membersCount > MAX_MEMBERS) {
-      newErrors.membersCount = t(
+      newErrors.membersCount = translate(
         "The team must have 2 to 5 members.",
         "يجب أن يتكون الفريق من 2 إلى 5 أعضاء.",
-        lang,
+      );
+    }
+
+    if (!teamPassword) {
+      newErrors.teamPassword = translate(
+        "Team password is required.",
+        "كلمة مرور الفريق مطلوبة.",
+      );
+    } else if (teamPassword.length < 8) {
+      newErrors.teamPassword = translate(
+        "Password must be at least 8 characters.",
+        "يجب ألا تقل كلمة المرور عن 8 أحرف.",
+      );
+    }
+
+    if (!confirmPassword) {
+      newErrors.confirmPassword = translate(
+        "Please confirm the team password.",
+        "يرجى تأكيد كلمة مرور الفريق.",
+      );
+    } else if (teamPassword !== confirmPassword) {
+      newErrors.confirmPassword = translate(
+        "Passwords do not match.",
+        "كلمتا المرور غير متطابقتين.",
       );
     }
 
@@ -113,46 +137,51 @@ export default function TeamRegistration({ onRegister }) {
     return Object.keys(newErrors).length === 0;
   };
 
+  // Validate members information
   const validateMembers = () => {
     const newErrors = {};
     const emailList = [];
 
     members.forEach((member, index) => {
+      const setFieldError = (field, en, ar) => {
+        newErrors[`${index}.${field}`] = translate(en, ar);
+      };
+
       if (!member.fullName.trim()) {
-        newErrors[`${index}.fullName`] = t(
+        setFieldError(
+          "fullName",
           "Full name is required.",
           "الاسم بالكامل مطلوب.",
-          lang,
         );
       }
 
       if (!member.email.trim()) {
-        newErrors[`${index}.email`] = t(
+        setFieldError(
+          "email",
           "Email is required.",
           "البريد الإلكتروني مطلوب.",
-          lang,
         );
       } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(member.email.trim())) {
-        newErrors[`${index}.email`] = t(
+        setFieldError(
+          "email",
           "Please enter a valid email.",
           "يرجى إدخال بريد إلكتروني صحيح.",
-          lang,
         );
       }
 
       if (!member.grade) {
-        newErrors[`${index}.grade`] = t(
+        setFieldError(
+          "grade",
           "Please select a grade.",
           "يرجى اختيار الصف الدراسي.",
-          lang,
         );
       }
 
       if (member.participatedBefore === null) {
-        newErrors[`${index}.participatedBefore`] = t(
+        setFieldError(
+          "participatedBefore",
           "Please select an option.",
           "يرجى اختيار إجابة.",
-          lang,
         );
       }
 
@@ -160,10 +189,10 @@ export default function TeamRegistration({ onRegister }) {
 
       if (normalizedEmail) {
         if (emailList.includes(normalizedEmail)) {
-          newErrors[`${index}.email`] = t(
+          setFieldError(
+            "email",
             "This email is already used by another member.",
-            "هذا البريد الإلكتروني مستخدم بالفعل لعضو آخر.",
-            lang,
+            "هذا البريد الإلكتروني مستخدم بالفعل.",
           );
         } else {
           emailList.push(normalizedEmail);
@@ -176,20 +205,31 @@ export default function TeamRegistration({ onRegister }) {
     return Object.keys(newErrors).length === 0;
   };
 
+  // Go to members step
   const handleNext = () => {
     if (!validateTeamInfo()) return;
 
     setErrors({});
     setStep(2);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   };
 
+  // Go back to team information
   const handleBack = () => {
     setErrors({});
     setStep(1);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   };
 
+  // Submit registration
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -197,10 +237,9 @@ export default function TeamRegistration({ onRegister }) {
 
     if (typeof onRegister !== "function") {
       setErrors({
-        submit: t(
+        submit: translate(
           "Registration service is not connected yet.",
           "خدمة تسجيل الفرق غير متصلة حاليًا.",
-          lang,
         ),
       });
       return;
@@ -211,7 +250,9 @@ export default function TeamRegistration({ onRegister }) {
 
     const payload = {
       teamName: teamName.trim(),
+      teamPassword,
       membersCount,
+
       members: members.map((member, index) => ({
         fullName: member.fullName.trim(),
         email: member.email.trim().toLowerCase(),
@@ -228,29 +269,29 @@ export default function TeamRegistration({ onRegister }) {
         setErrors({
           submit:
             result?.error ||
-            t(
+            translate(
               "Registration failed. Please try again.",
               "فشل تسجيل الفريق. يرجى المحاولة مرة أخرى.",
-              lang,
             ),
         });
       } else {
         setSuccess(true);
+
+        // Clear sensitive information
+        setTeamPassword("");
+        setConfirmPassword("");
       }
-    } catch (err) {
+    } catch (error) {
       setErrors({
-        submit: t(
+        submit: translate(
           "Something went wrong. Please try again.",
           "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
-          lang,
         ),
       });
     } finally {
       setLoading(false);
     }
   };
-
-  const translate = (en, ar) => t(en, ar, lang);
 
   return (
     <div className="auth-page">
@@ -341,7 +382,6 @@ export default function TeamRegistration({ onRegister }) {
                   width: step === 1 ? "50%" : "100%",
                   height: "100%",
                   background: "var(--primary, #8b5cf6)",
-                  borderRadius: "20px",
                   transition: "width 0.3s ease",
                 }}
               />
@@ -399,7 +439,8 @@ export default function TeamRegistration({ onRegister }) {
             {/* STEP 1: TEAM INFORMATION */}
             {step === 1 && (
               <div>
-                <div style={{ marginBottom: "1.5rem" }}>
+                {/* Team Name */}
+                <div style={{ marginBottom: "1.2rem" }}>
                   <AuthInput
                     id="teamName"
                     label={translate("Team Name", "اسم الفريق")}
@@ -421,6 +462,56 @@ export default function TeamRegistration({ onRegister }) {
                   />
                 </div>
 
+                {/* Team Password */}
+                <div style={{ marginBottom: "1.2rem" }}>
+                  <AuthInput
+                    id="teamPassword"
+                    label={translate("Team Password", "كلمة مرور الفريق")}
+                    type="password"
+                    value={teamPassword}
+                    onChange={(e) => {
+                      setTeamPassword(e.target.value);
+                      setErrors((prev) => ({
+                        ...prev,
+                        teamPassword: "",
+                      }));
+                    }}
+                    placeholder={translate(
+                      "Create a team password",
+                      "أنشئ كلمة مرور للفريق",
+                    )}
+                    error={errors.teamPassword}
+                    required
+                  />
+                </div>
+
+                {/* Confirm Password */}
+                <div style={{ marginBottom: "1.5rem" }}>
+                  <AuthInput
+                    id="confirmPassword"
+                    label={translate(
+                      "Confirm Team Password",
+                      "تأكيد كلمة مرور الفريق",
+                    )}
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      setErrors((prev) => ({
+                        ...prev,
+                        confirmPassword: "",
+                      }));
+                    }}
+                    placeholder={translate(
+                      "Re-enter team password",
+                      "أعد إدخال كلمة مرور الفريق",
+                    )}
+                    error={errors.confirmPassword}
+                    required
+                  />
+                </div>
+
+                {/* Members Count */}
                 <div style={{ marginBottom: "1rem" }}>
                   <label style={labelStyle}>
                     {translate("Number of Team Members", "عدد أعضاء الفريق")}
@@ -458,6 +549,7 @@ export default function TeamRegistration({ onRegister }) {
                   )}
                 </div>
 
+                {/* Information */}
                 <div
                   style={{
                     padding: "1rem",
@@ -583,11 +675,7 @@ export default function TeamRegistration({ onRegister }) {
                       </div>
 
                       {/* Full Name */}
-                      <div
-                        style={{
-                          marginBottom: "1.2rem",
-                        }}
-                      >
+                      <div style={{ marginBottom: "1.2rem" }}>
                         <AuthInput
                           id={`member-${index}-name`}
                           label={translate("Full Name", "الاسم بالكامل")}
@@ -606,11 +694,7 @@ export default function TeamRegistration({ onRegister }) {
                       </div>
 
                       {/* Email */}
-                      <div
-                        style={{
-                          marginBottom: "1.2rem",
-                        }}
-                      >
+                      <div style={{ marginBottom: "1.2rem" }}>
                         <AuthInput
                           id={`member-${index}-email`}
                           label={translate(
@@ -629,11 +713,7 @@ export default function TeamRegistration({ onRegister }) {
                       </div>
 
                       {/* Grade */}
-                      <div
-                        style={{
-                          marginBottom: "1.2rem",
-                        }}
-                      >
+                      <div style={{ marginBottom: "1.2rem" }}>
                         <label style={labelStyle}>
                           {translate("Grade", "الصف الدراسي")}
                         </label>
@@ -777,7 +857,7 @@ export default function TeamRegistration({ onRegister }) {
                   </div>
                 )}
 
-                {/* Navigation Buttons */}
+                {/* Back */}
                 <button
                   type="button"
                   onClick={handleBack}
@@ -792,6 +872,7 @@ export default function TeamRegistration({ onRegister }) {
                   ← {translate("Back", "السابق")}
                 </button>
 
+                {/* Submit */}
                 <AuthButton
                   type="submit"
                   loading={loading}
