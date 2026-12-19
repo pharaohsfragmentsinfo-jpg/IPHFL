@@ -71,29 +71,6 @@ export default function Navbar() {
               عربي
             </button>
 
-            {session ? (
-              <button
-                className="lang-btn"
-                onClick={() => {
-                  endSession();
-                  navigate("/");
-                }}
-                style={{
-                  borderColor: "rgba(255,107,107,0.4)",
-                  color: "#ff8888",
-                }}
-              >
-                {lang === "ar" ? "خروج" : "Logout"}
-              </button>
-            ) : (
-              <button
-                className="lang-btn"
-                onClick={() => navigate("/login")}
-                style={{ borderColor: "var(--gold)", color: "var(--gold)" }}
-              >
-                {lang === "ar" ? "دخول" : "Login"}
-              </button>
-            )}
           </div>
 
           <button

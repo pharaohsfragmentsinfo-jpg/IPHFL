@@ -6,13 +6,8 @@ export default function Footer() {
     <footer className="footer">
       <p>
         {lang === 'ar'
-          ? 'شظايا الفراعنة © 2026 | دوري علوم دولي'
-          : "Pharaohs' Fragments © 2026 | An International Science League"}
-      </p>
-      <p>
-        {lang === 'ar'
-          ? 'ينظمه طلاب في مصر، تحت إشراف الدكتور محمد علي'
-          : 'Organized by Students in Egypt, under the supervision of Dr. Mohamed Ali'}
+          ? 'شظايا الفراعنة © 2027 | دوري علوم دولي'
+          : "Pharaohs' Fragments © 2027 | An International Science League"}
       </p>
     </footer>
   );
