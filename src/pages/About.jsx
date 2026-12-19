@@ -47,9 +47,9 @@ const LAST_SEASON = {
   ],
   // Best three teams, in order: 1st, 2nd, 3rd
   topThree: [
-    { team: 'Team Name', country: 'Country', members: ['Member 1', 'Member 2', 'Member 3'], score: '—' },
-    { team: 'Team Name', country: 'Country', members: ['Member 1', 'Member 2', 'Member 3'], score: '—' },
-    { team: 'Team Name', country: 'Country', members: ['Member 1', 'Member 2', 'Member 3'], score: '—' },
+    { team: 'MARC±O', country: 'Egypt', members: ['Marco Osama', 'Mark Youssef'] },
+    { team: 'The Singularity', country: 'Egypt', members: ['Elsayed Waleed', 'Mostafa Mohamed', 'Youssef Samir'] },
+    { team: 'VOLTA', country: 'Egypt', members: ['Basel Hossam', 'Esraa Mahmoud', 'Elsayed Mohamed'] },
   ],
 };
 
@@ -324,7 +324,7 @@ export default function Organizers() {
               <div className="team-member-desc">{t.country}</div>
               <div style={{ marginTop: '0.5rem', fontSize: '0.9rem' }}>{t.members.join(' • ')}</div>
               <div style={{ marginTop: '0.5rem', fontWeight: 600 }}>
-                <T en="Score" ar="الدرجة" />: {t.score}
+                
               </div>
             </div>
           ))}

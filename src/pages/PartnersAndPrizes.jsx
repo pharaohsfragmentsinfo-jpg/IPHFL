@@ -92,13 +92,7 @@ export default function PartnersAndPrizes() {
           <T en="Partners & Prizes" ar="الشركاء والجوائز" />
         </h2>
 
-        {/* Prize pool banner */}
-        <div className="prize-pool-banner">
-          <div className="prize-pool-amount">$550,000+</div>
-          <div className="prize-pool-label">
-            <T en="Total Prize Pool" ar="إجمالي قيمة الجوائز" />
-          </div>
-        </div>
+      
 
         {/* ALL PARTICIPANTS */}
         <div className="section-label">
