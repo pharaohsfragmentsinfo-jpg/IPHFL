@@ -45,11 +45,7 @@ export default function Navbar() {
     <nav className="navbar" role="navigation" aria-label="Main navigation">
       <div className="nav-container">
         <Link to="/" className="logo" onClick={() => setMenuOpen(false)}>
-          <div className="pyramid-nav-logo">
-            <div className="pyramid-main" />
-            <div className="pyramid-small-left" />
-            <div className="pyramid-small-right" />
-          </div>
+          <img src="/img/logo.svg" alt="IPhFL Logo" className="navbar-logo-img" />
           <span className="logo-text">Pharaohs' Fragments</span>
         </Link>
 

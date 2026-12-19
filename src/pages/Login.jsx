@@ -82,11 +82,7 @@ export default function Login() {
     <div className="auth-page">
       <div className="glass-card auth-card">
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div className="pyramid-nav-logo" style={{ margin: '0 auto 1rem', transform: 'scale(1.5)' }}>
-            <div className="pyramid-main" />
-            <div className="pyramid-small-left" />
-            <div className="pyramid-small-right" />
-          </div>
+          <img src="/img/logo.svg" alt="IPhFL Logo" className="auth-logo-img" />
           <h2 className="card-title" style={{ marginBottom: '0.5rem' }}>
             {t('Team Sign In', 'تسجيل دخول الفريق', lang)}
           </h2>

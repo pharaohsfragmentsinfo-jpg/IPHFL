@@ -303,17 +303,7 @@ export default function TeamRegistration({ onRegister }) {
             marginBottom: "2rem",
           }}
         >
-          <div
-            className="pyramid-nav-logo"
-            style={{
-              margin: "0 auto 1rem",
-              transform: "scale(1.5)",
-            }}
-          >
-            <div className="pyramid-main" />
-            <div className="pyramid-small-left" />
-            <div className="pyramid-small-right" />
-          </div>
+          <img src="/img/logo.svg" alt="IPhFL Logo" className="auth-logo-img" />
 
           <h2
             className="card-title"
