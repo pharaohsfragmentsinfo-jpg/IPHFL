@@ -472,6 +472,10 @@ export async function handle(req, res) {
     sendJson(res, 200, await fn(req, url));
   } catch (err) {
     if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message });
+    if (err?.code === 'CONFIG_MISSING') {
+      console.error('[server] Config error:', err.message);
+      return sendJson(res, 503, { error: err.message });
+    }
     console.error('[server] Unexpected error:', err);
     sendJson(res, 500, { error: 'Server error. Please try again.' });
   }

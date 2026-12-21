@@ -100,11 +100,19 @@ function loadServiceAccount() {
   const inline = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (inline) {
     const text = inline.trim().startsWith('{') ? inline : Buffer.from(inline, 'base64').toString('utf8');
-    return JSON.parse(text);
+    const parsed = JSON.parse(text);
+    if (typeof parsed.private_key === 'string') {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return parsed;
   }
   const file = process.env.FIREBASE_SERVICE_ACCOUNT_FILE;
   if (file) {
-    return JSON.parse(fs.readFileSync(path.resolve(ROOT, file), 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(path.resolve(ROOT, file), 'utf8'));
+    if (typeof parsed.private_key === 'string') {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return parsed;
   }
   return null;
 }
@@ -145,12 +153,19 @@ async function createFirestoreStore(serviceAccount) {
 let storePromise = null;
 export function getStore() {
   storePromise ??= (async () => {
-    const account = loadServiceAccount();
-    if (account) return createFirestoreStore(account);
-    if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
-      throw new Error('Firebase service account is not configured (FIREBASE_SERVICE_ACCOUNT).');
+    try {
+      const account = loadServiceAccount();
+      if (account) return await createFirestoreStore(account);
+      if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+        const err = new Error('Database is not configured on the server (missing FIREBASE_SERVICE_ACCOUNT).');
+        err.code = 'CONFIG_MISSING';
+        throw err;
+      }
+      return createFileStore();
+    } catch (err) {
+      storePromise = null;
+      throw err;
     }
-    return createFileStore();
   })();
   return storePromise;
 }
