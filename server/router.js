@@ -1,11 +1,25 @@
 // All backend endpoints, framework-agnostic: handle(req, res) works with both
 // Vercel serverless functions (api/[...path].js) and the local Vite dev server.
+import crypto from 'node:crypto';
 import { getStore } from './store.js';
 import {
   config, signToken, verifyToken, safeEqual, rateLimit, HttpError, clientIp, readBody,
   sendJson, bearer, cleanString, normTeamKey, normEmail, isEmail,
 } from './lib.js';
 import { publicItems, getQuestion, isCorrect, describeEntry, QUESTION_IDS } from './questions.js';
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function getSiteOrigin(req) {
+  if (process.env.PUBLIC_SITE_URL) return process.env.PUBLIC_SITE_URL.replace(/\/+$/, '');
+  const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+  const host = (req.headers['x-forwarded-host'] || req.headers.host || 'localhost:5173').split(',')[0].trim();
+  return `${proto}://${host}`;
+}
 
 // ─── Exam window ────────────────────────────────────────────────────────────
 async function getStartTime() {
@@ -84,8 +98,174 @@ route('POST', '/login', async (req) => {
   if (!team || !Array.isArray(team.emails) || !team.emails.includes(email)) {
     throw new HttpError(401, 'Team name or email is incorrect.');
   }
+  if (team.status === 'pending') {
+    throw new HttpError(403, 'Your team is still pending. Please check your email and confirm your attendance to activate your team.');
+  }
+  if (team.status === 'declined') {
+    throw new HttpError(403, 'This team declined attendance and is not active for the competition.');
+  }
   const session = { team_name: team.team_name, team_key: teamKey };
   return { token: signToken({ role: 'team', ...session }), team: session };
+});
+
+// ─── Team registration & email confirmation (Make.com webhook) ──────────────
+route('POST', '/register', async (req) => {
+  const ip = clientIp(req);
+  if (!rateLimit(`register:${ip}`, 10, 15 * 60000)) {
+    throw new HttpError(429, 'Too many registration attempts. Please try again later.');
+  }
+  const body = await readBody(req);
+  const teamName = cleanString(body.teamName, 100);
+  const teamPassword = typeof body.teamPassword === 'string' ? body.teamPassword : '';
+  const membersRaw = Array.isArray(body.members) ? body.members : [];
+
+  if (!teamName) throw new HttpError(400, 'Please enter your team name.');
+  if (teamPassword.length < 8) throw new HttpError(400, 'Password must be at least 8 characters.');
+  if (membersRaw.length < 2 || membersRaw.length > 5) {
+    throw new HttpError(400, 'The team must have 2 to 5 members.');
+  }
+
+  const seenEmails = new Set();
+  const members = membersRaw.map((m, idx) => {
+    const fullName = cleanString(m?.fullName, 100);
+    const email = normEmail(m?.email);
+    const grade = cleanString(m?.grade, 40);
+    if (!fullName) throw new HttpError(400, `Member ${idx + 1} full name is required.`);
+    if (!isEmail(email)) throw new HttpError(400, `Member ${idx + 1} email is invalid.`);
+    if (seenEmails.has(email)) throw new HttpError(400, 'Each team member must have a unique email.');
+    seenEmails.add(email);
+    return {
+      fullName,
+      email,
+      grade,
+      participatedBefore: Boolean(m?.participatedBefore),
+      role: idx === 0 ? 'team_leader' : 'member',
+    };
+  });
+
+  const store = await getStore();
+  const teamKey = normTeamKey(teamName);
+  const docId = encodeURIComponent(teamKey);
+  const existing = await store.get('teams', docId);
+  if (existing) throw new HttpError(409, 'A team with this name is already registered.');
+
+  const leader = members[0];
+  const confirmationToken = crypto.randomBytes(24).toString('hex');
+  const createdAt = new Date().toISOString();
+  const siteOrigin = getSiteOrigin(req);
+  const confirmYesUrl = `${siteOrigin}/confirm-team?token=${confirmationToken}&response=yes`;
+  const confirmNoUrl = `${siteOrigin}/confirm-team?token=${confirmationToken}&response=no`;
+
+  const teamDoc = {
+    team_name: teamName,
+    team_key: teamKey,
+    password_hash: hashPassword(teamPassword),
+    emails: members.map((m) => m.email),
+    members,
+    leader_name: leader.fullName,
+    leader_email: leader.email,
+    status: 'pending',
+    competition_assigned: false,
+    confirmation_token: confirmationToken,
+    created_at: createdAt,
+  };
+
+  await store.set('teams', docId, teamDoc);
+  await store.set('registrations', docId, {
+    team_name: teamName,
+    team_key: teamKey,
+    members_count: members.length,
+    members,
+    leader_name: leader.fullName,
+    leader_email: leader.email,
+    status: 'pending',
+    competition_assigned: false,
+    confirmation_token: confirmationToken,
+    submitted_at: createdAt,
+  });
+
+  let webhookSent = false;
+  const webhookUrl = process.env.MAKE_WEBHOOK_URL;
+  if (webhookUrl) {
+    try {
+      const r = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'team_registered',
+          teamName,
+          teamKey,
+          status: 'pending',
+          membersCount: members.length,
+          leaderName: leader.fullName,
+          leaderEmail: leader.email,
+          members,
+          confirmationToken,
+          confirmYesUrl,
+          confirmNoUrl,
+          createdAt,
+        }),
+      });
+      webhookSent = r.ok;
+    } catch (err) {
+      console.error('[server] Make webhook failed:', err?.message || err);
+    }
+  }
+
+  return {
+    success: true,
+    status: 'pending',
+    teamName,
+    leaderEmail: leader.email,
+    leaderName: leader.fullName,
+    webhookSent,
+  };
+});
+
+async function handleTeamConfirmation(token, responseRaw) {
+  const cleanToken = cleanString(token, 128);
+  const response = cleanString(responseRaw, 10).toLowerCase() === 'no' ? 'no' : 'yes';
+  if (!cleanToken) throw new HttpError(400, 'Missing confirmation token.');
+
+  const store = await getStore();
+  const matches = await store.list('teams', { field: 'confirmation_token', value: cleanToken });
+  if (!matches.length) throw new HttpError(404, 'Invalid or expired confirmation link.');
+
+  const team = matches[0];
+  const docId = team.id;
+  const now = new Date().toISOString();
+  const newStatus = response === 'yes' ? 'active' : 'declined';
+  const assigned = response === 'yes';
+
+  await store.set('teams', docId, {
+    status: newStatus,
+    competition_assigned: assigned,
+    confirmed_at: now,
+  }, { merge: true });
+
+  await store.set('registrations', docId, {
+    status: newStatus,
+    competition_assigned: assigned,
+    confirmed_at: now,
+  }, { merge: true });
+
+  return {
+    success: true,
+    teamName: team.team_name,
+    leaderName: team.leader_name,
+    status: newStatus,
+    competitionAssigned: assigned,
+    confirmedAt: now,
+  };
+}
+
+route('GET', '/teams/confirm', async (_req, url) => {
+  return handleTeamConfirmation(url.searchParams.get('token'), url.searchParams.get('response'));
+});
+
+route('POST', '/teams/confirm', async (req) => {
+  const b = await readBody(req);
+  return handleTeamConfirmation(b.token, b.response);
 });
 
 route('GET', '/questions', async (req) => {
@@ -289,7 +469,7 @@ export async function handle(req, res) {
     const fn = routes[`${req.method} ${p}`];
     if (!fn) throw new HttpError(404, 'Not found.');
     await seedIfNeeded(await getStore());
-    sendJson(res, 200, await fn(req));
+    sendJson(res, 200, await fn(req, url));
   } catch (err) {
     if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message });
     console.error('[server] Unexpected error:', err);

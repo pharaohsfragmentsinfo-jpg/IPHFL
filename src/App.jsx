@@ -18,6 +18,7 @@ import Competition from "./pages/Competition.jsx";
 import Login from "./pages/Login.jsx";
 import Admin from "./pages/Admin.jsx";
 import TeamRegistration from "./pages/TeamRegistration.jsx";
+import ConfirmTeam from "./pages/ConfirmTeam.jsx";
 import GetCertificate from "./pages/GetCertificate.jsx";
 
 export default function App() {
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="/admin" element={<Admin />} />
             {/* Redirect old register link to competition */}
             <Route path="/register" element={<TeamRegistration />} />{" "}
+            <Route path="/confirm-team" element={<ConfirmTeam />} />
           </Routes>
         </div>
       </main>

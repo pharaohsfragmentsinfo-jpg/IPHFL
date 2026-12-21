@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confirm Attendance — International Pharaohs' Fragments League</title>
+</head>
+<body style="margin:0;padding:0;background:#0a0a0f;font-family:'Segoe UI',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0f;padding:36px 12px;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;border-collapse:collapse;">
+
+          <!-- PHARAOH HEADER -->
+          <tr>
+            <td align="center" style="background:linear-gradient(135deg,#1a1a2e 0%,#16213e 60%,#0f172a 100%);border-radius:18px 18px 0 0;padding:38px 30px 28px;border:1px solid #2b2440;border-bottom:3px solid #c9a227;">
+              <img
+                src="https://pharaohleague.org/img/logo.png"
+                alt="IPHFL Logo"
+                width="84"
+                height="84"
+                style="display:block;margin:0 auto 14px;border-radius:50%;border:2px solid #c9a227;padding:4px;background:#0e0e1a;"
+              />
+              <div style="color:#c9a227;font-size:18px;letter-spacing:8px;margin-bottom:6px;">𓂀 &nbsp; 𓋹 &nbsp; 𓆣</div>
+              <h1 style="margin:0;color:#f0e68c;font-size:21px;letter-spacing:1.8px;text-transform:uppercase;">
+                International Pharaohs' Fragments League
+              </h1>
+              <p style="margin:8px 0 0;color:#a0a8c0;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;">
+                Royal Summons · Attendance Verification
+              </p>
+            </td>
+          </tr>
+
+          <!-- MAIN BODY -->
+          <tr>
+            <td style="background:#111120;padding:34px 34px 28px;border-left:1px solid #1e1e35;border-right:1px solid #1e1e35;">
+
+              <!-- Status Pill -->
+              <table cellpadding="0" cellspacing="0" style="margin-bottom:18px;">
+                <tr>
+                  <td style="background:rgba(201,162,39,0.14);border:1px solid rgba(201,162,39,0.45);border-radius:999px;padding:6px 14px;color:#f0e68c;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;">
+                    ⏳ Team Status: Pending Activation
+                  </td>
+                </tr>
+              </table>
+
+              <h2 style="color:#f0e68c;font-size:22px;margin:0 0 12px;">
+                Hail, {{1.leaderName}}!
+              </h2>
+
+              <p style="color:#c4c6da;font-size:15px;line-height:1.7;margin:0 0 22px;">
+                Your team <strong style="color:#c9a227;">{{1.teamName}}</strong> has been inscribed in the Scrolls of the
+                <strong style="color:#f0e68c;">International Pharaohs' Fragments League</strong>, but your team is currently
+                <strong style="color:#f0e68c;">Pending</strong>.
+              </p>
+
+              <!-- Details Card -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="background:linear-gradient(135deg,rgba(201,162,39,0.10),rgba(201,162,39,0.03));border:1px solid rgba(201,162,39,0.35);border-radius:12px;margin-bottom:26px;">
+                <tr>
+                  <td style="padding:20px 22px;">
+                    <p style="margin:0 0 10px;font-size:11px;color:#c9a227;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;">
+                      Team Scroll
+                    </p>
+                    <table width="100%" cellpadding="0" cellspacing="0">
+                      <tr>
+                        <td style="color:#989ab4;font-size:14px;padding:5px 0;width:42%;">👤 Team Leader</td>
+                        <td style="color:#f2f2fa;font-size:14px;font-weight:600;padding:5px 0;">{{1.leaderName}}</td>
+                      </tr>
+                      <tr>
+                        <td style="color:#989ab4;font-size:14px;padding:5px 0;">⚔️ Team Name</td>
+                        <td style="color:#c9a227;font-size:14px;font-weight:700;padding:5px 0;">{{1.teamName}}</td>
+                      </tr>
+                      <tr>
+                        <td style="color:#989ab4;font-size:14px;padding:5px 0;">👥 Members</td>
+                        <td style="color:#f2f2fa;font-size:14px;font-weight:600;padding:5px 0;">{{1.membersCount}}</td>
+                      </tr>
+                      <tr>
+                        <td style="color:#989ab4;font-size:14px;padding:5px 0;">🏛️ Current Status</td>
+                        <td style="color:#f0e68c;font-size:14px;font-weight:700;padding:5px 0;">Pending → Waiting for confirmation</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Question & Action Buttons -->
+              <p style="color:#e6e8f6;font-size:16px;font-weight:700;margin:0 0 8px;text-align:center;">
+                Will your team attend the competition?
+              </p>
+              <p style="color:#a0a4be;font-size:13.5px;line-height:1.6;margin:0 0 22px;text-align:center;">
+                Click below to confirm. As soon as you confirm attendance, your team will switch from
+                <strong style="color:#f0e68c;">Pending</strong> to <strong style="color:#4ade80;">Active</strong>
+                and be officially assigned to the competition.
+              </p>
+
+              <!-- YES BUTTON -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:14px;">
+                <tr>
+                  <td align="center">
+                    <a
+                      href="{{1.confirmYesUrl}}"
+                      style="display:inline-block;background:linear-gradient(135deg,#c9a227,#9a7613);color:#0b0b12;text-decoration:none;font-weight:800;font-size:15px;padding:15px 34px;border-radius:10px;letter-spacing:0.4px;"
+                    >
+                      ✅ Yes, We Will Attend &amp; Activate Team
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- NO LINK -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+                <tr>
+                  <td align="center">
+                    <a
+                      href="{{1.confirmNoUrl}}"
+                      style="display:inline-block;color:#f87171;text-decoration:none;font-size:13.5px;font-weight:600;padding:8px 18px;border:1px solid rgba(248,113,113,0.35);border-radius:8px;"
+                    >
+                      No, we cannot attend
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0;color:#787c96;font-size:12px;line-height:1.6;text-align:center;">
+                If the button doesn't work, copy and paste this link into your browser:<br />
+                <a href="{{1.confirmYesUrl}}" style="color:#c9a227;word-break:break-all;">{{1.confirmYesUrl}}</a>
+              </p>
+            </td>
+          </tr>
+
+          <!-- PHARAOH FOOTER -->
+          <tr>
+            <td align="center" style="background:#0e0e1a;border-radius:0 0 18px 18px;border:1px solid #1e1e35;border-top:2px solid rgba(201,162,39,0.28);padding:22px 28px;">
+              <div style="color:#c9a227;font-size:14px;letter-spacing:6px;margin-bottom:8px;">𓇳 𓏤 𓇳</div>
+              <p style="margin:0 0 4px;color:#6e718c;font-size:12px;">
+                © 2026 International Pharaohs' Fragments League · All rights reserved
+              </p>
+              <p style="margin:0;color:#5a5d75;font-size:11.5px;">
+                May wisdom guide your fragments.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
