@@ -191,6 +191,31 @@ body[dir="rtl"] ul, body[dir="rtl"] ol {
   white-space: nowrap;
 }
 
+/* Brand logo images */
+.navbar-logo-img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.25));
+}
+.auth-logo-img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 1rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px rgba(255, 215, 0, 0.3));
+}
+.competition-logo-img {
+  display: block;
+  width: 140px;
+  height: 140px;
+  margin: 0 auto 1.5rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0 16px rgba(255, 215, 0, 0.35));
+}
+
 /* Pyramid logo */
 .pyramid-nav-logo {
   position: relative;
@@ -489,7 +514,83 @@ body[dir="rtl"] ul, body[dir="rtl"] ol {
   position: relative;
 }
 
-/* ── Hero Pyramids + Clock ── */
+/* ── Hero Pyramids + Clock (Updated IPHFL Logo) ── */
+.hero-pyramids.hero-logo-stage {
+  width: 420px;
+  aspect-ratio: 910 / 635;
+  height: auto;
+  margin: 0 auto 2.25rem;
+  position: relative;
+  animation: pyramidFloat 4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .hero-pyramids.hero-logo-stage {
+    width: min(320px, 88vw);
+    height: auto;
+    margin-bottom: 1.75rem;
+  }
+}
+
+.hero-clock-glow {
+  position: absolute;
+  left: 49.6%;
+  top: 36.5%;
+  width: 52%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 215, 0, 0.22) 0%, rgba(255, 165, 0, 0.08) 45%, transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-logo-img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 18px rgba(255, 215, 0, 0.32));
+  z-index: 1;
+}
+
+.hero-logo-hands {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.hero-hand {
+  transform-box: view-box;
+  transform-origin: 626.5px 336px;
+}
+
+.hero-hand-hour {
+  animation: heroHandSpin 36s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.55));
+}
+
+.hero-hand-minute {
+  animation: heroHandSpin 16s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.65));
+}
+
+.hero-hand-second {
+  animation: heroHandSpin 8s linear infinite;
+  filter: drop-shadow(0 0 8px rgba(0, 212, 255, 0.85));
+}
+
+@keyframes heroHandSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
 .hero-pyramids {
   width: 336px;
   height: 273px;

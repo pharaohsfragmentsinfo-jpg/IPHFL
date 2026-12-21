@@ -88,11 +88,7 @@ export default function Competition() {
       </div>
 
       <div className="competition-hero" style={{ textAlign: 'center', marginBottom: '3rem', paddingTop: '2rem' }}>
-          <div className="pyramid-nav-logo" style={{ margin: '0 auto 1.5rem', transform: 'scale(2.5)' }}>
-              <div className="pyramid-main" />
-              <div className="pyramid-small-left" />
-              <div className="pyramid-small-right" />
-          </div>
+          <img src="/img/logo.svg" alt="IPhFL Logo" className="competition-logo-img" />
           <h1 className="hero-title">{t("The Arena Awaits", "الساحة في انتظارك", lang)}</h1>
           <p className="hero-subtitle" style={{ letterSpacing: '4px' }}>
               {t('Prove Your Worth', 'أثبت جدارتك', lang)}

@@ -10,32 +10,38 @@ export default function Home() {
   return (
     <>
       <section className="hero">
-        <div className="hero-pyramids">
-          <div className="hero-pyramid-main"></div>
-          <div className="hero-pyramid-left"></div>
-          <div className="hero-pyramid-right"></div>
-          <div className="pyramid-clock">
-            <div className="clock-markers">
-              <div className="clock-marker" style={{ transform: 'rotate(0deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(30deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(60deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(90deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(120deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(150deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(180deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(210deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(240deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(270deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(300deg)' }}></div>
-              <div className="clock-marker" style={{ transform: 'rotate(330deg)' }}></div>
-            </div>
-            <div className="clock-hands">
-              <div className="clock-hour"></div>
-              <div className="clock-minute"></div>
-              <div className="clock-second"></div>
-            </div>
-            <div className="clock-center"></div>
-          </div>
+        <div className="hero-pyramids hero-logo-stage" aria-label="IPhFL Logo">
+          <div className="hero-clock-glow" aria-hidden="true"></div>
+          <img
+            src="/img/hero-logo-base.svg"
+            alt="International Pharaohs' Fragments League Logo"
+            className="hero-logo-img"
+          />
+          <svg
+            className="hero-logo-hands"
+            viewBox="175 95 910 635"
+            aria-hidden="true"
+          >
+            <g className="hero-hand hero-hand-hour">
+              <polygon points="626.5,240 633,336 620,336" fill="#f5a600" />
+            </g>
+            <g className="hero-hand hero-hand-minute">
+              <polygon points="626.5,198 631.5,336 621.5,336" fill="#FFD700" />
+            </g>
+            <g className="hero-hand hero-hand-second">
+              <line
+                x1="626.5"
+                y1="354"
+                x2="626.5"
+                y2="180"
+                stroke="#00d4ff"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+              />
+            </g>
+            <circle cx="626.5" cy="336" r="14" fill="#FFD700" />
+            <circle cx="626.5" cy="336" r="6" fill="#080c1e" />
+          </svg>
         </div>
 
         <h1 className="hero-title">

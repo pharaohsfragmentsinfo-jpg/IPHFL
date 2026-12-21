@@ -11,37 +11,24 @@ function T({ en, ar }) {
 /* ------------------------------------------------------------------ */
 /*  DATA — edit this section only                                      */
 /* ------------------------------------------------------------------ */
-
-const SUPERVISOR = {
-  photo: '/img/dr-mohamed-ali.png',
-  alt: 'Dr. Mohamed Ali',
-  role: { en: 'Academic Supervision', ar: 'إشراف أكاديمي' },
-  name: { en: 'Dr. Mohamed Ali', ar: 'د. محمد علي' },
-  desc: {
-    en: 'Mechanical Engineering, AUC',
-    ar: 'هندسة ميكانيكية، الجامعة الأمريكية بالقاهرة',
-  },
-};
-
-// Three organizers — replace the placeholder text and photo paths.
-const TEAM_MEMBERS = [
+// Two academic supervisors — replace the second one's placeholder text and photo path.
+const SUPERVISORS = [
   {
-    photo: '/img/member-1.png',
-    role: { en: 'Role / Position', ar: 'المنصب' },
-    name: { en: 'Member Name 1', ar: 'اسم العضو ١' },
-    desc: { en: 'Short description', ar: 'وصف مختصر' },
+    photo: '/img/dr-mohamed-ali.png',
+    alt: 'Dr. Mohamed Ali',
+    role: { en: 'Academic Supervision', ar: 'إشراف أكاديمي' },
+    name: { en: 'Dr. Mohamed Ali', ar: 'د. محمد علي' },
+    desc: {
+      en: 'Mechanical Engineering, AUC',
+      ar: 'هندسة ميكانيكية، الجامعة الأمريكية بالقاهرة',
+    },
   },
   {
-    photo: '/img/member-2.png',
-    role: { en: 'Role / Position', ar: 'المنصب' },
-    name: { en: 'Member Name 2', ar: 'اسم العضو ٢' },
-    desc: { en: 'Short description', ar: 'وصف مختصر' },
-  },
-  {
-    photo: '/img/member-3.png',
-    role: { en: 'Role / Position', ar: 'المنصب' },
-    name: { en: 'Member Name 3', ar: 'اسم العضو ٣' },
-    desc: { en: 'Short description', ar: 'وصف مختصر' },
+    photo: 'public/img/dr-karim.png',
+    alt: 'Dr. Karim Adas',
+    role: { en: 'Academic Supervision', ar: 'إشراف أكاديمي' },
+    name: { en: 'Dr. Karim Adas', ar: 'د. كريم عداس' },
+    desc: { en: 'Physics, AUC', ar: 'فيزياء، الجامعة الأمريكية بالقاهرة' },
   },
 ];
 
@@ -53,16 +40,16 @@ const LAST_SEASON = {
   },
   // Headline numbers
   stats: [
-    { value: '—', label: { en: 'Teams', ar: 'فريق' } },
-    { value: '—', label: { en: 'Countries', ar: 'دولة' } },
-    { value: '—', label: { en: 'Participants', ar: 'مشارك' } },
-    { value: '—', label: { en: 'Rounds', ar: 'جولات' } },
+    { value: '850+', label: { en: 'Teams', ar: 'فريق' } },
+    { value: '8', label: { en: 'Countries', ar: 'دولة' } },
+    { value: '2500+', label: { en: 'Participants', ar: 'مشارك' } },
+    { value: '4', label: { en: 'Rounds', ar: 'جولات' } },
   ],
   // Best three teams, in order: 1st, 2nd, 3rd
   topThree: [
-    { team: 'Team Name', country: 'Country', members: ['Member 1', 'Member 2', 'Member 3'], score: '—' },
-    { team: 'Team Name', country: 'Country', members: ['Member 1', 'Member 2', 'Member 3'], score: '—' },
-    { team: 'Team Name', country: 'Country', members: ['Member 1', 'Member 2', 'Member 3'], score: '—' },
+    { team: 'MARC±O', country: 'Egypt', members: ['Marco Osama', 'Mark Youssef'] },
+    { team: 'The Singularity', country: 'Egypt', members: ['Elsayed Waleed', 'Mostafa Mohamed', 'Youssef Samir'] },
+    { team: 'VOLTA', country: 'Egypt', members: ['Basel Hossam', 'Esraa Mahmoud', 'Elsayed Mohamed'] },
   ],
 };
 
@@ -265,33 +252,24 @@ export default function Organizers() {
           </p>
         </div>
 
-        {/* Supervisor */}
-        <MemberCard
-          photo={SUPERVISOR.photo}
-          alt={SUPERVISOR.alt}
-          role={SUPERVISOR.role}
-          name={SUPERVISOR.name}
-          desc={SUPERVISOR.desc}
-        />
-
-        {/* Three organizing members */}
+        {/* Supervisors */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
             gap: '1rem',
             marginTop: '1rem',
           }}
         >
-          {TEAM_MEMBERS.map((m, i) => (
-            <MemberCard key={i} photo={m.photo} alt={m.name.en} role={m.role} name={m.name} desc={m.desc} />
+          {SUPERVISORS.map((m, i) => (
+            <MemberCard key={i} photo={m.photo} alt={m.alt} role={m.role} name={m.name} desc={m.desc} />
           ))}
         </div>
 
         <p style={{ textAlign: 'center', color: 'var(--text-muted)', marginTop: '1rem', fontSize: '0.9rem' }}>
           <T
-            en="The IPhFL Team — Organized by passionate students under expert supervision"
-            ar="فريق IPhFL — منظم من قبل طلاب متحمسين تحت إشراف خبراء"
+            en="The IPhFL Team"
+            ar="فريق IPhFL"
           />
         </p>
       </div>
@@ -346,7 +324,7 @@ export default function Organizers() {
               <div className="team-member-desc">{t.country}</div>
               <div style={{ marginTop: '0.5rem', fontSize: '0.9rem' }}>{t.members.join(' • ')}</div>
               <div style={{ marginTop: '0.5rem', fontWeight: 600 }}>
-                <T en="Score" ar="الدرجة" />: {t.score}
+                
               </div>
             </div>
           ))}
