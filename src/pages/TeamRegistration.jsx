@@ -6,7 +6,6 @@ import AuthButton from "../components/AuthButton";
 
 const MIN_MEMBERS = 2;
 const MAX_MEMBERS = 5;
-const REDIRECT_DELAY = 5000;
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -179,16 +178,6 @@ export default function TeamRegistration() {
   // ----------------------------
   // Navigation after success
   // ----------------------------
-
-  useEffect(() => {
-    if (!success) return;
-
-    const timeout = setTimeout(() => {
-      navigate("/");
-    }, REDIRECT_DELAY);
-
-    return () => clearTimeout(timeout);
-  }, [success, navigate]);
 
   // ----------------------------
   // Scroll helper
@@ -542,6 +531,10 @@ export default function TeamRegistration() {
   // SUCCESS SCREEN
   // --------------------------------------------------
 
+  // --------------------------------------------------
+  // SUCCESS SCREEN
+  // --------------------------------------------------
+
   const renderSuccessScreen = () => (
     <div
       style={{
@@ -549,15 +542,17 @@ export default function TeamRegistration() {
         padding: "1.5rem 0",
       }}
     >
+      {/* Success Icon */}
       <div
         style={{
-          fontSize: "3rem",
+          fontSize: "3.5rem",
           marginBottom: "1rem",
         }}
       >
         ✅
       </div>
 
+      {/* Success Title */}
       <h3 className="card-title">
         {translate("Registration Successful!", "تم تسجيل الفريق بنجاح!")}
       </h3>
@@ -570,55 +565,82 @@ export default function TeamRegistration() {
         }}
       >
         {translate(
-          "Your team has been registered successfully.",
-          "تم تسجيل فريقك بنجاح.",
+          "Your team has been successfully registered for the competition.",
+          "تم تسجيل فريقك بنجاح في المسابقة.",
         )}
       </p>
 
+      {/* Email Notification */}
       <div
         style={{
-          marginTop: "1.2rem",
-          padding: "1rem",
-          borderRadius: "10px",
+          marginTop: "1.5rem",
+          padding: "1.2rem",
+          borderRadius: "12px",
           background: emailSent
             ? "rgba(46,204,113,0.08)"
             : "rgba(241,196,15,0.08)",
           border: emailSent
             ? "1px solid rgba(46,204,113,0.25)"
             : "1px solid rgba(241,196,15,0.25)",
+          textAlign: "left",
         }}
       >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.6rem",
+            marginBottom: "0.7rem",
+          }}
+        >
+          <span style={{ fontSize: "1.3rem" }}>{emailSent ? "📧" : "⚠️"}</span>
+
+          <strong style={{ color: "var(--text-primary)" }}>
+            {emailSent
+              ? translate("Confirmation Emails Sent", "تم إرسال رسائل التأكيد")
+              : translate("Email Delivery Notice", "تنبيه بخصوص رسائل التأكيد")}
+          </strong>
+        </div>
+
         <p
           style={{
             margin: 0,
-            lineHeight: "1.7",
+            lineHeight: "1.8",
+            fontSize: "0.9rem",
             color: "var(--text-primary)",
           }}
         >
           {emailSent
             ? translate(
-                "Confirmation emails have been sent. Please ask all team members to check their inboxes and spam folders.",
-                "تم إرسال رسائل التأكيد. يرجى من جميع أعضاء الفريق مراجعة البريد الوارد ومجلد الرسائل غير المرغوب فيها.",
+                "We have sent an email to each team member asking them to confirm their participation in the competition. Please ask all members to check their inboxes and spam folders.",
+                "لقد أرسلنا رسالة إلى البريد الإلكتروني لكل عضو في الفريق، نطلب منه فيها تأكيد مشاركته معنا في المسابقة. يرجى من جميع الأعضاء مراجعة البريد الوارد ومجلد الرسائل غير المرغوب فيها.",
               )
             : translate(
-                "Your registration was saved, but some confirmation emails could not be sent. Please contact the organizers if you do not receive an email.",
-                "تم حفظ التسجيل، ولكن تعذر إرسال بعض رسائل التأكيد. يرجى التواصل مع المنظمين إذا لم تصلك رسالة.",
+                "Your registration was saved successfully, but some confirmation emails could not be delivered. Please contact the organizers for assistance.",
+                "تم حفظ تسجيل فريقك بنجاح، ولكن تعذر إرسال بعض رسائل التأكيد. يرجى التواصل مع المنظمين للمساعدة.",
               )}
         </p>
       </div>
-
-      <p
+      {/* Skip Button */}
+      <button
+        type="button"
+        onClick={() => navigate("/")}
         style={{
-          color: "var(--text-muted)",
-          fontSize: "0.85rem",
-          marginTop: "1.5rem",
+          width: "100%",
+          padding: "0.9rem 1.2rem",
+          borderRadius: "10px",
+          border: "none",
+          background: "var(--primary, #8b5cf6)",
+          color: "#fff",
+          fontSize: "0.95rem",
+          fontWeight: "700",
+          cursor: "pointer",
+          fontFamily: "inherit",
+          transition: "opacity 0.2s ease",
         }}
       >
-        {translate(
-          "You will be redirected to the home page shortly...",
-          "سيتم تحويلك إلى الصفحة الرئيسية بعد قليل...",
-        )}
-      </p>
+        {translate("Skip to Homepage →", "تخطي إلى الصفحة الرئيسية ←")}
+      </button>
     </div>
   );
 
