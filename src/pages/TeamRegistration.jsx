@@ -7,8 +7,6 @@ import AuthButton from "../components/AuthButton";
 const MIN_MEMBERS = 2;
 const MAX_MEMBERS = 5;
 
-const API_URL = import.meta.env.VITE_API_URL;
-
 const createEmptyMember = () => ({
   fullName: "",
   email: "",
@@ -41,16 +39,11 @@ const labelStyle = {
 // --------------------------------------------------
 
 async function registerTeam(payload) {
-  if (!API_URL) {
-    throw new Error("API_URL_MISSING");
-  }
-
-  const response = await fetch(`${API_URL.replace(/\/$/, "")}/teams/register`, {
+  const response = await fetch("/api/register", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    credentials: "include",
     body: JSON.stringify(payload),
   });
 
@@ -110,6 +103,10 @@ function mapServerErrors(details = []) {
 }
 
 function getServerErrorMessage(result, translate) {
+  if (result.error && typeof result.error === "string") {
+    return result.error;
+  }
+
   if (result.status === 409) {
     return translate(
       "One or more member email addresses are already registered.",
@@ -496,7 +493,7 @@ export default function TeamRegistration() {
       }
 
       // Registration succeeded.
-      setEmailSent(result.emailSent === true);
+      setEmailSent(result.emailSent === true || result.webhookSent === true);
       setSuccess(true);
 
       // Clear sensitive information.
