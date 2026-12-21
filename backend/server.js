@@ -4,7 +4,7 @@ import dns from "node:dns";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 // import connectDB from "./config/database.js";
-// import errorsMiddleware from "./middleware/error.middleware.js";
+import errorsMiddleware from "./middleware/error.middleware.js";
 
 
 dns.setServers(["8.8.8.8"]);
@@ -18,6 +18,8 @@ app.use(
 );
 app.use(express.json());
 app.use(cookieParser());
+
+app.use(errorsMiddleware)
 app.listen(PORT,()=>{
   console.log("server connected")
 })
