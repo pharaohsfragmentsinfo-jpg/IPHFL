@@ -1,7 +1,7 @@
-
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
+// Member subdocument schema
 const memberSchema = new mongoose.Schema(
   {
     fullName: {
@@ -37,9 +37,10 @@ const memberSchema = new mongoose.Schema(
       required: true,
     },
   },
-  { _id: true }
+  { _id: true },
 );
 
+// Team schema
 const teamSchema = new mongoose.Schema(
   {
     teamName: {
@@ -60,24 +61,27 @@ const teamSchema = new mongoose.Schema(
     members: {
       type: [memberSchema],
       required: true,
+
       validate: [
         {
-          validator: (members) =>
-            members.length >= 2 && members.length <= 5,
+          validator: (members) => members.length >= 2 && members.length <= 5,
           message: "A team must have between 2 and 5 members",
         },
         {
           validator: (members) =>
-            members.filter((member) => member.role === "team_leader")
-              .length === 1,
+            members.filter((member) => member.role === "team_leader").length ===
+            1,
           message: "A team must have exactly one team leader",
         },
         {
           validator: (members) => {
-            const emails = members.map((member) => member.email);
+            const emails = members.map((member) =>
+              member.email.trim().toLowerCase(),
+            );
+
             return new Set(emails).size === emails.length;
           },
-          message: "Member emails must be unique within the team",
+          message: "Member emails must be unique",
         },
       ],
     },
@@ -90,7 +94,7 @@ const teamSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 // Hash password before saving
@@ -100,15 +104,18 @@ teamSchema.pre("save", async function () {
   this.password = await bcrypt.hash(this.password, 12);
 });
 
-// Compare submitted password with stored hash
+// Compare passwords
 teamSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-// Prevent duplicate member emails across different teams
+// Ensure email uniqueness across all teams
 teamSchema.index(
   { "members.email": 1 },
-  { unique: true }
+  {
+    unique: true,
+    name: "unique_member_email",
+  },
 );
 
 const Team = mongoose.model("Team", teamSchema);

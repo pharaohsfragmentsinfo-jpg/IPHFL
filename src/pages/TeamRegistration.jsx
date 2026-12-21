@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useLang, t } from "../context/LanguageContext";
 import AuthInput from "../components/AuthInput";
 import AuthButton from "../components/AuthButton";
 
 const MIN_MEMBERS = 2;
 const MAX_MEMBERS = 5;
+const REDIRECT_DELAY = 5000;
+
+const API_URL = import.meta.env.VITE_API_URL;
 
 const createEmptyMember = () => ({
   fullName: "",
@@ -33,64 +37,251 @@ const labelStyle = {
   color: "var(--text-primary)",
 };
 
-export default function TeamRegistration({ onRegister }) {
+// --------------------------------------------------
+// API FUNCTIONS
+// --------------------------------------------------
+
+async function registerTeam(payload) {
+  if (!API_URL) {
+    throw new Error("API_URL_MISSING");
+  }
+
+  const response = await fetch(`${API_URL.replace(/\/$/, "")}/teams/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify(payload),
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  return {
+    ...data,
+    status: response.status,
+    success: response.ok && data.success === true,
+  };
+}
+
+// --------------------------------------------------
+// ERROR HANDLING FUNCTIONS
+// --------------------------------------------------
+
+function normalizeFieldPath(field) {
+  if (Array.isArray(field)) {
+    return field.join(".");
+  }
+
+  return String(field || "");
+}
+
+function mapServerErrors(details = []) {
+  const mappedErrors = {};
+
+  details.forEach((detail) => {
+    const field = normalizeFieldPath(detail.field ?? detail.path);
+
+    const message = detail.message || "Invalid value.";
+
+    // Example: members.0.email
+    const memberMatch = field.match(
+      /^members\.(\d+)\.(fullName|email|grade|participatedBefore)$/,
+    );
+
+    if (memberMatch) {
+      const [, index, memberField] = memberMatch;
+      mappedErrors[`${index}.${memberField}`] = message;
+      return;
+    }
+
+    // Team-level validation errors
+    if (["teamName", "teamPassword"].includes(field)) {
+      mappedErrors[field] = message;
+      return;
+    }
+
+    // General errors
+    mappedErrors.submit = mappedErrors.submit
+      ? `${mappedErrors.submit} ${message}`
+      : message;
+  });
+
+  return mappedErrors;
+}
+
+function getServerErrorMessage(result, translate) {
+  if (result.status === 409) {
+    return translate(
+      "One or more member email addresses are already registered.",
+      "البريد الإلكتروني لعضو واحد أو أكثر مسجل بالفعل.",
+    );
+  }
+
+  if (result.status === 429) {
+    return translate(
+      "Too many registration attempts. Please try again later.",
+      "عدد محاولات التسجيل كبير جدًا. يرجى المحاولة لاحقًا.",
+    );
+  }
+
+  if (result.status >= 500) {
+    return translate(
+      "A server error occurred. Please try again later.",
+      "حدث خطأ في الخادم. يرجى المحاولة مرة أخرى لاحقًا.",
+    );
+  }
+
+  return translate(
+    "Registration failed. Please check your information and try again.",
+    "فشل التسجيل. يرجى مراجعة بياناتك والمحاولة مرة أخرى.",
+  );
+}
+
+// --------------------------------------------------
+// MAIN COMPONENT
+// --------------------------------------------------
+
+export default function TeamRegistration() {
   const { lang } = useLang();
+  const navigate = useNavigate();
 
   const translate = (en, ar) => t(en, ar, lang);
 
-  // Steps
+  // ----------------------------
+  // Form states
+  // ----------------------------
+
   const [step, setStep] = useState(1);
 
-  // Team information
   const [teamName, setTeamName] = useState("");
   const [teamPassword, setTeamPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [membersCount, setMembersCount] = useState(2);
 
-  // Members
   const [members, setMembers] = useState([
     createEmptyMember(),
     createEmptyMember(),
   ]);
 
-  // Form states
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
 
-  // Update team members count
-  const updateMemberCount = (count) => {
-    const newCount = Number(count);
+  // ----------------------------
+  // Translation helper
+  // ----------------------------
 
-    setMembersCount(newCount);
+  // translate() is used throughout the component
+  // to keep all messages bilingual.
 
-    setMembers((prev) => {
-      if (newCount > prev.length) {
-        return [
-          ...prev,
-          ...Array.from({ length: newCount - prev.length }, createEmptyMember),
-        ];
-      }
+  // ----------------------------
+  // Navigation after success
+  // ----------------------------
 
-      return prev.slice(0, newCount);
+  useEffect(() => {
+    if (!success) return;
+
+    const timeout = setTimeout(() => {
+      navigate("/");
+    }, REDIRECT_DELAY);
+
+    return () => clearTimeout(timeout);
+  }, [success, navigate]);
+
+  // ----------------------------
+  // Scroll helper
+  // ----------------------------
+
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
     });
   };
 
-  // Update individual member
-  const updateMember = (index, field, value) => {
-    setMembers((prev) =>
-      prev.map((member, i) =>
-        i === index ? { ...member, [field]: value } : member,
-      ),
-    );
+  // ----------------------------
+  // Error helpers
+  // ----------------------------
 
-    setErrors((prev) => ({
-      ...prev,
-      [`${index}.${field}`]: "",
+  const clearError = (field) => {
+    setErrors((previousErrors) => ({
+      ...previousErrors,
+      [field]: "",
     }));
   };
 
-  // Validate team information
+  const clearMemberError = (index, field) => {
+    clearError(`${index}.${field}`);
+  };
+
+  // ----------------------------
+  // Update team information
+  // ----------------------------
+
+  const updateTeamName = (value) => {
+    setTeamName(value);
+    clearError("teamName");
+  };
+
+  const updateTeamPassword = (value) => {
+    setTeamPassword(value);
+    clearError("teamPassword");
+  };
+
+  const updateConfirmPassword = (value) => {
+    setConfirmPassword(value);
+    clearError("confirmPassword");
+  };
+
+  // ----------------------------
+  // Update members count
+  // ----------------------------
+
+  const updateMemberCount = (count) => {
+    const newCount = Number(count);
+
+    if (newCount < MIN_MEMBERS || newCount > MAX_MEMBERS) {
+      return;
+    }
+
+    setMembersCount(newCount);
+
+    setMembers((previousMembers) => {
+      if (newCount > previousMembers.length) {
+        const additionalMembers = Array.from(
+          { length: newCount - previousMembers.length },
+          createEmptyMember,
+        );
+
+        return [...previousMembers, ...additionalMembers];
+      }
+
+      return previousMembers.slice(0, newCount);
+    });
+
+    clearError("membersCount");
+  };
+
+  // ----------------------------
+  // Update individual member
+  // ----------------------------
+
+  const updateMember = (index, field, value) => {
+    setMembers((previousMembers) =>
+      previousMembers.map((member, memberIndex) =>
+        memberIndex === index ? { ...member, [field]: value } : member,
+      ),
+    );
+
+    clearMemberError(index, field);
+  };
+
+  // --------------------------------------------------
+  // VALIDATION FUNCTIONS
+  // --------------------------------------------------
+
   const validateTeamInfo = () => {
     const newErrors = {};
 
@@ -98,6 +289,11 @@ export default function TeamRegistration({ onRegister }) {
       newErrors.teamName = translate(
         "Please enter your team name.",
         "يرجى إدخال اسم الفريق.",
+      );
+    } else if (teamName.trim().length < 2) {
+      newErrors.teamName = translate(
+        "Team name must contain at least 2 characters.",
+        "يجب ألا يقل اسم الفريق عن حرفين.",
       );
     }
 
@@ -118,6 +314,11 @@ export default function TeamRegistration({ onRegister }) {
         "Password must be at least 8 characters.",
         "يجب ألا تقل كلمة المرور عن 8 أحرف.",
       );
+    } else if (new TextEncoder().encode(teamPassword).length > 72) {
+      newErrors.teamPassword = translate(
+        "Password is too long.",
+        "كلمة المرور طويلة جدًا.",
+      );
     }
 
     if (!confirmPassword) {
@@ -137,35 +338,49 @@ export default function TeamRegistration({ onRegister }) {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Validate members information
   const validateMembers = () => {
     const newErrors = {};
-    const emailList = [];
+    const emailList = new Set();
 
     members.forEach((member, index) => {
       const setFieldError = (field, en, ar) => {
         newErrors[`${index}.${field}`] = translate(en, ar);
       };
 
-      if (!member.fullName.trim()) {
+      const fullName = member.fullName.trim();
+      const email = member.email.trim().toLowerCase();
+
+      if (!fullName) {
         setFieldError(
           "fullName",
           "Full name is required.",
           "الاسم بالكامل مطلوب.",
         );
+      } else if (fullName.length < 2 || fullName.length > 100) {
+        setFieldError(
+          "fullName",
+          "Name must be between 2 and 100 characters.",
+          "يجب أن يكون الاسم بين حرفين و100 حرف.",
+        );
       }
 
-      if (!member.email.trim()) {
+      if (!email) {
         setFieldError(
           "email",
           "Email is required.",
           "البريد الإلكتروني مطلوب.",
         );
-      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(member.email.trim())) {
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         setFieldError(
           "email",
           "Please enter a valid email.",
           "يرجى إدخال بريد إلكتروني صحيح.",
+        );
+      } else if (email.length > 254) {
+        setFieldError(
+          "email",
+          "Email address is too long.",
+          "البريد الإلكتروني طويل جدًا.",
         );
       }
 
@@ -174,6 +389,12 @@ export default function TeamRegistration({ onRegister }) {
           "grade",
           "Please select a grade.",
           "يرجى اختيار الصف الدراسي.",
+        );
+      } else if (!["9", "10", "11", "12"].includes(member.grade)) {
+        setFieldError(
+          "grade",
+          "Please select a valid grade.",
+          "يرجى اختيار صف دراسي صحيح.",
         );
       }
 
@@ -185,18 +406,16 @@ export default function TeamRegistration({ onRegister }) {
         );
       }
 
-      const normalizedEmail = member.email.trim().toLowerCase();
-
-      if (normalizedEmail) {
-        if (emailList.includes(normalizedEmail)) {
+      if (email) {
+        if (emailList.has(email)) {
           setFieldError(
             "email",
             "This email is already used by another member.",
-            "هذا البريد الإلكتروني مستخدم بالفعل.",
+            "هذا البريد الإلكتروني مستخدم بالفعل لعضو آخر.",
           );
-        } else {
-          emailList.push(normalizedEmail);
         }
+
+        emailList.add(email);
       }
     });
 
@@ -205,93 +424,621 @@ export default function TeamRegistration({ onRegister }) {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Go to members step
+  // --------------------------------------------------
+  // STEP NAVIGATION FUNCTIONS
+  // --------------------------------------------------
+
   const handleNext = () => {
     if (!validateTeamInfo()) return;
 
     setErrors({});
     setStep(2);
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    scrollToTop();
   };
 
-  // Go back to team information
   const handleBack = () => {
     setErrors({});
     setStep(1);
+    scrollToTop();
+  };
 
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
+  // --------------------------------------------------
+  // REGISTRATION PAYLOAD
+  // --------------------------------------------------
+
+  const createRegistrationPayload = () => ({
+    teamName: teamName.trim(),
+    teamPassword,
+
+    members: members.map((member) => ({
+      fullName: member.fullName.trim(),
+      email: member.email.trim().toLowerCase(),
+      grade: member.grade,
+      participatedBefore: member.participatedBefore,
+    })),
+  });
+
+  // --------------------------------------------------
+  // SUBMISSION ERROR HANDLER
+  // --------------------------------------------------
+
+  const handleSubmissionError = (result) => {
+    if (result.status === 400 && Array.isArray(result.details)) {
+      const serverErrors = mapServerErrors(result.details);
+
+      setErrors(
+        Object.keys(serverErrors).length > 0
+          ? serverErrors
+          : {
+              submit: getServerErrorMessage(result, translate),
+            },
+      );
+
+      return;
+    }
+
+    setErrors({
+      submit: getServerErrorMessage(result, translate),
     });
   };
 
-  // Submit registration
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  // --------------------------------------------------
+  // SUBMIT REGISTRATION
+  // --------------------------------------------------
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (loading) return;
 
     if (!validateMembers()) return;
-
-    if (typeof onRegister !== "function") {
-      setErrors({
-        submit: translate(
-          "Registration service is not connected yet.",
-          "خدمة تسجيل الفرق غير متصلة حاليًا.",
-        ),
-      });
-      return;
-    }
 
     setLoading(true);
     setErrors({});
 
-    const payload = {
-      teamName: teamName.trim(),
-      teamPassword,
-      membersCount,
-
-      members: members.map((member, index) => ({
-        fullName: member.fullName.trim(),
-        email: member.email.trim().toLowerCase(),
-        grade: member.grade,
-        participatedBefore: member.participatedBefore,
-        role: index === 0 ? "team_leader" : "member",
-      })),
-    };
+    const payload = createRegistrationPayload();
 
     try {
-      const result = await onRegister(payload);
+      const result = await registerTeam(payload);
 
-      if (!result || result.success === false) {
-        setErrors({
-          submit:
-            result?.error ||
-            translate(
-              "Registration failed. Please try again.",
-              "فشل تسجيل الفريق. يرجى المحاولة مرة أخرى.",
-            ),
-        });
-      } else {
-        setSuccess(true);
-
-        // Clear sensitive information
-        setTeamPassword("");
-        setConfirmPassword("");
+      if (!result.success) {
+        handleSubmissionError(result);
+        return;
       }
+
+      // Registration succeeded.
+      setEmailSent(result.emailSent === true);
+      setSuccess(true);
+
+      // Clear sensitive information.
+      setTeamPassword("");
+      setConfirmPassword("");
+
+      scrollToTop();
     } catch (error) {
-      setErrors({
-        submit: translate(
-          "Something went wrong. Please try again.",
-          "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
-        ),
-      });
+      console.error("Team registration error:", error);
+
+      let message;
+
+      if (error.message === "API_URL_MISSING") {
+        message = translate(
+          "The API URL is not configured. Please contact the organizers.",
+          "عنوان الـ API غير مُعدّ. يرجى التواصل مع المنظمين.",
+        );
+      } else {
+        message = translate(
+          "Unable to connect to the server. Please check your connection and try again.",
+          "تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
+        );
+      }
+
+      setErrors({ submit: message });
     } finally {
       setLoading(false);
     }
   };
+
+  // --------------------------------------------------
+  // SUCCESS SCREEN
+  // --------------------------------------------------
+
+  const renderSuccessScreen = () => (
+    <div
+      style={{
+        textAlign: "center",
+        padding: "1.5rem 0",
+      }}
+    >
+      <div
+        style={{
+          fontSize: "3rem",
+          marginBottom: "1rem",
+        }}
+      >
+        ✅
+      </div>
+
+      <h3 className="card-title">
+        {translate("Registration Successful!", "تم تسجيل الفريق بنجاح!")}
+      </h3>
+
+      <p
+        style={{
+          color: "var(--text-muted)",
+          marginTop: "0.8rem",
+          lineHeight: "1.7",
+        }}
+      >
+        {translate(
+          "Your team has been registered successfully.",
+          "تم تسجيل فريقك بنجاح.",
+        )}
+      </p>
+
+      <div
+        style={{
+          marginTop: "1.2rem",
+          padding: "1rem",
+          borderRadius: "10px",
+          background: emailSent
+            ? "rgba(46,204,113,0.08)"
+            : "rgba(241,196,15,0.08)",
+          border: emailSent
+            ? "1px solid rgba(46,204,113,0.25)"
+            : "1px solid rgba(241,196,15,0.25)",
+        }}
+      >
+        <p
+          style={{
+            margin: 0,
+            lineHeight: "1.7",
+            color: "var(--text-primary)",
+          }}
+        >
+          {emailSent
+            ? translate(
+                "Confirmation emails have been sent. Please ask all team members to check their inboxes and spam folders.",
+                "تم إرسال رسائل التأكيد. يرجى من جميع أعضاء الفريق مراجعة البريد الوارد ومجلد الرسائل غير المرغوب فيها.",
+              )
+            : translate(
+                "Your registration was saved, but some confirmation emails could not be sent. Please contact the organizers if you do not receive an email.",
+                "تم حفظ التسجيل، ولكن تعذر إرسال بعض رسائل التأكيد. يرجى التواصل مع المنظمين إذا لم تصلك رسالة.",
+              )}
+        </p>
+      </div>
+
+      <p
+        style={{
+          color: "var(--text-muted)",
+          fontSize: "0.85rem",
+          marginTop: "1.5rem",
+        }}
+      >
+        {translate(
+          "You will be redirected to the home page shortly...",
+          "سيتم تحويلك إلى الصفحة الرئيسية بعد قليل...",
+        )}
+      </p>
+    </div>
+  );
+
+  // --------------------------------------------------
+  // TEAM INFORMATION STEP
+  // --------------------------------------------------
+
+  const renderTeamInfoStep = () => (
+    <div>
+      <div style={{ marginBottom: "1.2rem" }}>
+        <AuthInput
+          id="teamName"
+          label={translate("Team Name", "اسم الفريق")}
+          type="text"
+          value={teamName}
+          onChange={(event) => updateTeamName(event.target.value)}
+          placeholder={translate("Enter your team name", "أدخل اسم الفريق")}
+          error={errors.teamName}
+          required
+        />
+      </div>
+
+      <div style={{ marginBottom: "1.2rem" }}>
+        <AuthInput
+          id="teamPassword"
+          label={translate("Team Password", "كلمة مرور الفريق")}
+          type="password"
+          value={teamPassword}
+          onChange={(event) => updateTeamPassword(event.target.value)}
+          placeholder={translate(
+            "Create a team password",
+            "أنشئ كلمة مرور للفريق",
+          )}
+          error={errors.teamPassword}
+          required
+        />
+      </div>
+
+      <div style={{ marginBottom: "1.5rem" }}>
+        <AuthInput
+          id="confirmPassword"
+          label={translate("Confirm Team Password", "تأكيد كلمة مرور الفريق")}
+          type="password"
+          value={confirmPassword}
+          onChange={(event) => updateConfirmPassword(event.target.value)}
+          placeholder={translate(
+            "Re-enter your team password",
+            "أعد إدخال كلمة مرور الفريق",
+          )}
+          error={errors.confirmPassword}
+          required
+        />
+      </div>
+
+      <div style={{ marginBottom: "1rem" }}>
+        <label style={labelStyle}>
+          {translate("Number of Team Members", "عدد أعضاء الفريق")}
+        </label>
+
+        <select
+          value={membersCount}
+          onChange={(event) => updateMemberCount(event.target.value)}
+          style={inputStyle}
+        >
+          {[2, 3, 4, 5].map((count) => (
+            <option
+              key={count}
+              value={count}
+              style={{ background: "#222", color: "#fff" }}
+            >
+              {count} {translate("Members", "أعضاء")}
+            </option>
+          ))}
+        </select>
+
+        {errors.membersCount && (
+          <p className="inline-error">{errors.membersCount}</p>
+        )}
+      </div>
+
+      <div
+        style={{
+          padding: "1rem",
+          borderRadius: "10px",
+          background: "rgba(139,92,246,0.08)",
+          border: "1px solid rgba(139,92,246,0.2)",
+          marginTop: "1.5rem",
+        }}
+      >
+        <p
+          style={{
+            fontSize: "0.85rem",
+            color: "var(--text-muted)",
+            lineHeight: "1.6",
+            margin: 0,
+          }}
+        >
+          👥{" "}
+          {translate(
+            `Your team will consist of ${membersCount} members, including one team leader.`,
+            `سيتكون فريقك من ${membersCount} أعضاء، من بينهم قائد واحد للفريق.`,
+          )}
+        </p>
+      </div>
+
+      <AuthButton
+        type="button"
+        onClick={handleNext}
+        style={{ marginTop: "1.5rem" }}
+      >
+        {translate("Continue", "التالي")} →
+      </AuthButton>
+    </div>
+  );
+
+  // --------------------------------------------------
+  // SINGLE MEMBER FORM
+  // --------------------------------------------------
+
+  const renderMember = (member, index) => {
+    const isLeader = index === 0;
+
+    return (
+      <div
+        key={index}
+        style={{
+          padding: "1.2rem",
+          borderRadius: "12px",
+          border: isLeader
+            ? "1px solid rgba(46,204,113,0.4)"
+            : "1px solid rgba(255,255,255,0.12)",
+          background: isLeader
+            ? "rgba(46,204,113,0.04)"
+            : "rgba(255,255,255,0.02)",
+          marginBottom: "1.5rem",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.5rem",
+            marginBottom: "1.5rem",
+          }}
+        >
+          <h4 style={{ margin: 0, fontSize: "1rem" }}>
+            {translate("Member", "العضو")} {index + 1}
+          </h4>
+
+          {isLeader && (
+            <span
+              style={{
+                background: "rgba(46,204,113,0.12)",
+                color: "#2ecc71",
+                border: "1px solid rgba(46,204,113,0.3)",
+                padding: "0.35rem 0.7rem",
+                borderRadius: "20px",
+                fontSize: "0.72rem",
+                fontWeight: "700",
+                whiteSpace: "nowrap",
+              }}
+            >
+              ★ {translate("TEAM LEADER", "قائد الفريق")}
+            </span>
+          )}
+        </div>
+
+        <div style={{ marginBottom: "1.2rem" }}>
+          <AuthInput
+            id={`member-${index}-name`}
+            label={translate("Full Name", "الاسم بالكامل")}
+            type="text"
+            value={member.fullName}
+            onChange={(event) =>
+              updateMember(index, "fullName", event.target.value)
+            }
+            placeholder={translate("Enter full name", "أدخل الاسم بالكامل")}
+            error={errors[`${index}.fullName`]}
+            required
+          />
+        </div>
+
+        <div style={{ marginBottom: "1.2rem" }}>
+          <AuthInput
+            id={`member-${index}-email`}
+            label={translate("Email Address", "البريد الإلكتروني")}
+            type="email"
+            value={member.email}
+            onChange={(event) =>
+              updateMember(index, "email", event.target.value)
+            }
+            placeholder="example@school.edu"
+            error={errors[`${index}.email`]}
+            required
+          />
+        </div>
+
+        <div style={{ marginBottom: "1.2rem" }}>
+          <label style={labelStyle}>{translate("Grade", "الصف الدراسي")}</label>
+
+          <select
+            value={member.grade}
+            onChange={(event) =>
+              updateMember(index, "grade", event.target.value)
+            }
+            style={inputStyle}
+          >
+            <option value="" style={{ background: "#222", color: "#fff" }}>
+              {translate("Select your grade", "اختر الصف الدراسي")}
+            </option>
+
+            {["9", "10", "11", "12"].map((grade) => (
+              <option
+                key={grade}
+                value={grade}
+                style={{ background: "#222", color: "#fff" }}
+              >
+                {translate("Grade", "الصف")} {grade}
+              </option>
+            ))}
+          </select>
+
+          {errors[`${index}.grade`] && (
+            <p className="inline-error">{errors[`${index}.grade`]}</p>
+          )}
+        </div>
+
+        <div>
+          <label style={labelStyle}>
+            {translate(
+              "Have you participated in this competition before?",
+              "هل سبق لك المشاركة في هذه المسابقة؟",
+            )}
+          </label>
+
+          <div
+            style={{
+              display: "flex",
+              gap: "1rem",
+              marginTop: "0.8rem",
+            }}
+          >
+            {[true, false].map((value) => (
+              <label
+                key={String(value)}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  cursor: "pointer",
+                  padding: "0.7rem 1rem",
+                  borderRadius: "8px",
+                  border: `1px solid ${
+                    member.participatedBefore === value
+                      ? "var(--primary, #8b5cf6)"
+                      : "rgba(255,255,255,0.15)"
+                  }`,
+                  background:
+                    member.participatedBefore === value
+                      ? "rgba(139,92,246,0.1)"
+                      : "transparent",
+                  flex: 1,
+                }}
+              >
+                <input
+                  type="radio"
+                  name={`participation-${index}`}
+                  checked={member.participatedBefore === value}
+                  onChange={() =>
+                    updateMember(index, "participatedBefore", value)
+                  }
+                />
+
+                <span style={{ fontSize: "0.9rem" }}>
+                  {value ? translate("Yes", "نعم") : translate("No", "لا")}
+                </span>
+              </label>
+            ))}
+          </div>
+
+          {errors[`${index}.participatedBefore`] && (
+            <p className="inline-error">
+              {errors[`${index}.participatedBefore`]}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // --------------------------------------------------
+  // TEAM MEMBERS STEP
+  // --------------------------------------------------
+
+  const renderMembersStep = () => (
+    <div>
+      <div style={{ marginBottom: "1.5rem" }}>
+        <h3
+          style={{
+            fontSize: "1.05rem",
+            marginBottom: "0.4rem",
+          }}
+        >
+          {translate("Team Members Information", "بيانات أعضاء الفريق")}
+        </h3>
+
+        <p
+          style={{
+            fontSize: "0.85rem",
+            color: "var(--text-muted)",
+            lineHeight: "1.5",
+          }}
+        >
+          {translate(
+            "Please provide accurate information for all team members.",
+            "يرجى إدخال البيانات الصحيحة لجميع أعضاء الفريق.",
+          )}
+        </p>
+      </div>
+
+      {members.map((member, index) => renderMember(member, index))}
+
+      {errors.submit && (
+        <div className="inline-error" style={{ marginBottom: "1rem" }}>
+          {errors.submit}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={handleBack}
+        disabled={loading}
+        style={{
+          ...inputStyle,
+          cursor: loading ? "not-allowed" : "pointer",
+          marginBottom: "1rem",
+          background: "rgba(255,255,255,0.05)",
+        }}
+      >
+        ← {translate("Back", "السابق")}
+      </button>
+
+      <AuthButton
+        type="submit"
+        loading={loading}
+        style={{ marginTop: "0.3rem" }}
+      >
+        {translate("Submit Registration", "إرسال التسجيل")}
+      </AuthButton>
+    </div>
+  );
+
+  // --------------------------------------------------
+  // PROGRESS INDICATOR
+  // --------------------------------------------------
+
+  const renderProgress = () => (
+    <div style={{ marginBottom: "2rem" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          marginBottom: "0.7rem",
+          fontSize: "0.85rem",
+        }}
+      >
+        <span
+          style={{
+            color: step === 1 ? "var(--text-primary)" : "var(--text-muted)",
+            fontWeight: step === 1 ? "700" : "400",
+          }}
+        >
+          {translate("Team Information", "بيانات الفريق")}
+        </span>
+
+        <span
+          style={{
+            color: step === 2 ? "var(--text-primary)" : "var(--text-muted)",
+            fontWeight: step === 2 ? "700" : "400",
+          }}
+        >
+          {translate("Team Members", "أعضاء الفريق")}
+        </span>
+      </div>
+
+      <div
+        style={{
+          height: "6px",
+          background: "rgba(255,255,255,0.1)",
+          borderRadius: "20px",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: step === 1 ? "50%" : "100%",
+            height: "100%",
+            background: "var(--primary, #8b5cf6)",
+            transition: "width 0.3s ease",
+          }}
+        />
+      </div>
+
+      <p
+        style={{
+          textAlign: "center",
+          color: "var(--text-muted)",
+          fontSize: "0.8rem",
+          marginTop: "0.6rem",
+        }}
+      >
+        {translate("Step", "الخطوة")} {step} / 2
+      </p>
+    </div>
+  );
+
+  // --------------------------------------------------
+  // MAIN JSX
+  // --------------------------------------------------
 
   return (
     <div className="auth-page">
@@ -305,12 +1052,7 @@ export default function TeamRegistration({ onRegister }) {
         >
           <img src="/img/logo.svg" alt="IPhFL Logo" className="auth-logo-img" />
 
-          <h2
-            className="card-title"
-            style={{
-              marginBottom: "0.5rem",
-            }}
-          >
+          <h2 className="card-title" style={{ marginBottom: "0.5rem" }}>
             {translate("Team Registration", "تسجيل فريق جديد")}
           </h2>
 
@@ -327,551 +1069,13 @@ export default function TeamRegistration({ onRegister }) {
           </p>
         </div>
 
-        {/* Progress Indicator */}
-        {!success && (
-          <div style={{ marginBottom: "2rem" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                marginBottom: "0.7rem",
-                fontSize: "0.85rem",
-              }}
-            >
-              <span
-                style={{
-                  color:
-                    step === 1 ? "var(--text-primary)" : "var(--text-muted)",
-                  fontWeight: step === 1 ? "700" : "400",
-                }}
-              >
-                {translate("Team Information", "بيانات الفريق")}
-              </span>
+        {!success && renderProgress()}
 
-              <span
-                style={{
-                  color:
-                    step === 2 ? "var(--text-primary)" : "var(--text-muted)",
-                  fontWeight: step === 2 ? "700" : "400",
-                }}
-              >
-                {translate("Team Members", "أعضاء الفريق")}
-              </span>
-            </div>
-
-            <div
-              style={{
-                height: "6px",
-                background: "rgba(255,255,255,0.1)",
-                borderRadius: "20px",
-                overflow: "hidden",
-              }}
-            >
-              <div
-                style={{
-                  width: step === 1 ? "50%" : "100%",
-                  height: "100%",
-                  background: "var(--primary, #8b5cf6)",
-                  transition: "width 0.3s ease",
-                }}
-              />
-            </div>
-
-            <p
-              style={{
-                textAlign: "center",
-                color: "var(--text-muted)",
-                fontSize: "0.8rem",
-                marginTop: "0.6rem",
-              }}
-            >
-              {translate("Step", "الخطوة")} {step} / 2
-            </p>
-          </div>
-        )}
-
-        {/* Success Screen */}
         {success ? (
-          <div
-            style={{
-              textAlign: "center",
-              padding: "1.5rem 0",
-            }}
-          >
-            <div
-              style={{
-                fontSize: "3rem",
-                marginBottom: "1rem",
-              }}
-            >
-              ✅
-            </div>
-
-            <h3 className="card-title">
-              {translate("Registration Successful!", "تم تسجيل الفريق بنجاح!")}
-            </h3>
-
-            <p
-              style={{
-                color: "var(--text-muted)",
-                marginTop: "0.8rem",
-                lineHeight: "1.7",
-              }}
-            >
-              {translate(
-                "Your team registration has been submitted successfully.",
-                "تم إرسال بيانات تسجيل فريقك بنجاح.",
-              )}
-            </p>
-          </div>
+          renderSuccessScreen()
         ) : (
           <form onSubmit={handleSubmit}>
-            {/* STEP 1: TEAM INFORMATION */}
-            {step === 1 && (
-              <div>
-                {/* Team Name */}
-                <div style={{ marginBottom: "1.2rem" }}>
-                  <AuthInput
-                    id="teamName"
-                    label={translate("Team Name", "اسم الفريق")}
-                    type="text"
-                    value={teamName}
-                    onChange={(e) => {
-                      setTeamName(e.target.value);
-                      setErrors((prev) => ({
-                        ...prev,
-                        teamName: "",
-                      }));
-                    }}
-                    placeholder={translate(
-                      "Enter your team name",
-                      "أدخل اسم الفريق",
-                    )}
-                    error={errors.teamName}
-                    required
-                  />
-                </div>
-
-                {/* Team Password */}
-                <div style={{ marginBottom: "1.2rem" }}>
-                  <AuthInput
-                    id="teamPassword"
-                    label={translate("Team Password", "كلمة مرور الفريق")}
-                    type="password"
-                    value={teamPassword}
-                    onChange={(e) => {
-                      setTeamPassword(e.target.value);
-                      setErrors((prev) => ({
-                        ...prev,
-                        teamPassword: "",
-                      }));
-                    }}
-                    placeholder={translate(
-                      "Create a team password",
-                      "أنشئ كلمة مرور للفريق",
-                    )}
-                    error={errors.teamPassword}
-                    required
-                  />
-                </div>
-
-                {/* Confirm Password */}
-                <div style={{ marginBottom: "1.5rem" }}>
-                  <AuthInput
-                    id="confirmPassword"
-                    label={translate(
-                      "Confirm Team Password",
-                      "تأكيد كلمة مرور الفريق",
-                    )}
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => {
-                      setConfirmPassword(e.target.value);
-                      setErrors((prev) => ({
-                        ...prev,
-                        confirmPassword: "",
-                      }));
-                    }}
-                    placeholder={translate(
-                      "Re-enter team password",
-                      "أعد إدخال كلمة مرور الفريق",
-                    )}
-                    error={errors.confirmPassword}
-                    required
-                  />
-                </div>
-
-                {/* Members Count */}
-                <div style={{ marginBottom: "1rem" }}>
-                  <label style={labelStyle}>
-                    {translate("Number of Team Members", "عدد أعضاء الفريق")}
-                  </label>
-
-                  <select
-                    value={membersCount}
-                    onChange={(e) => updateMemberCount(e.target.value)}
-                    style={inputStyle}
-                  >
-                    {[2, 3, 4, 5].map((count) => (
-                      <option
-                        key={count}
-                        value={count}
-                        style={{
-                          background: "#222",
-                          color: "#fff",
-                        }}
-                      >
-                        {count} {translate("Members", "أعضاء")}
-                      </option>
-                    ))}
-                  </select>
-
-                  {errors.membersCount && (
-                    <p
-                      style={{
-                        color: "#e74c3c",
-                        fontSize: "0.8rem",
-                        marginTop: "0.4rem",
-                      }}
-                    >
-                      {errors.membersCount}
-                    </p>
-                  )}
-                </div>
-
-                {/* Information */}
-                <div
-                  style={{
-                    padding: "1rem",
-                    borderRadius: "10px",
-                    background: "rgba(139,92,246,0.08)",
-                    border: "1px solid rgba(139,92,246,0.2)",
-                    marginTop: "1.5rem",
-                  }}
-                >
-                  <p
-                    style={{
-                      fontSize: "0.85rem",
-                      color: "var(--text-muted)",
-                      lineHeight: "1.6",
-                      margin: 0,
-                    }}
-                  >
-                    👥{" "}
-                    {translate(
-                      `Your team will consist of ${membersCount} members, including one team leader.`,
-                      `سيتكون فريقك من ${membersCount} أعضاء، من بينهم قائد واحد للفريق.`,
-                    )}
-                  </p>
-                </div>
-
-                <AuthButton
-                  type="button"
-                  onClick={handleNext}
-                  style={{ marginTop: "1.5rem" }}
-                >
-                  {translate("Continue", "التالي")} →
-                </AuthButton>
-              </div>
-            )}
-
-            {/* STEP 2: TEAM MEMBERS */}
-            {step === 2 && (
-              <div>
-                <div
-                  style={{
-                    marginBottom: "1.5rem",
-                  }}
-                >
-                  <h3
-                    style={{
-                      fontSize: "1.05rem",
-                      marginBottom: "0.4rem",
-                    }}
-                  >
-                    {translate(
-                      "Team Members Information",
-                      "بيانات أعضاء الفريق",
-                    )}
-                  </h3>
-
-                  <p
-                    style={{
-                      fontSize: "0.85rem",
-                      color: "var(--text-muted)",
-                      lineHeight: "1.5",
-                    }}
-                  >
-                    {translate(
-                      "Please provide accurate information for all team members.",
-                      "يرجى إدخال البيانات الصحيحة لجميع أعضاء الفريق.",
-                    )}
-                  </p>
-                </div>
-
-                {members.map((member, index) => {
-                  const isLeader = index === 0;
-
-                  return (
-                    <div
-                      key={index}
-                      style={{
-                        padding: "1.2rem",
-                        borderRadius: "12px",
-                        border: isLeader
-                          ? "1px solid rgba(46,204,113,0.4)"
-                          : "1px solid rgba(255,255,255,0.12)",
-                        background: isLeader
-                          ? "rgba(46,204,113,0.04)"
-                          : "rgba(255,255,255,0.02)",
-                        marginBottom: "1.5rem",
-                      }}
-                    >
-                      {/* Member Header */}
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: "0.5rem",
-                          marginBottom: "1.5rem",
-                        }}
-                      >
-                        <h4
-                          style={{
-                            margin: 0,
-                            fontSize: "1rem",
-                          }}
-                        >
-                          {translate("Member", "العضو")} {index + 1}
-                        </h4>
-
-                        {isLeader && (
-                          <span
-                            style={{
-                              background: "rgba(46,204,113,0.12)",
-                              color: "#2ecc71",
-                              border: "1px solid rgba(46,204,113,0.3)",
-                              padding: "0.35rem 0.7rem",
-                              borderRadius: "20px",
-                              fontSize: "0.72rem",
-                              fontWeight: "700",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            ★ {translate("TEAM LEADER", "قائد الفريق")}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Full Name */}
-                      <div style={{ marginBottom: "1.2rem" }}>
-                        <AuthInput
-                          id={`member-${index}-name`}
-                          label={translate("Full Name", "الاسم بالكامل")}
-                          type="text"
-                          value={member.fullName}
-                          onChange={(e) =>
-                            updateMember(index, "fullName", e.target.value)
-                          }
-                          placeholder={translate(
-                            "Enter full name",
-                            "أدخل الاسم بالكامل",
-                          )}
-                          error={errors[`${index}.fullName`]}
-                          required
-                        />
-                      </div>
-
-                      {/* Email */}
-                      <div style={{ marginBottom: "1.2rem" }}>
-                        <AuthInput
-                          id={`member-${index}-email`}
-                          label={translate(
-                            "Email Address",
-                            "البريد الإلكتروني",
-                          )}
-                          type="email"
-                          value={member.email}
-                          onChange={(e) =>
-                            updateMember(index, "email", e.target.value)
-                          }
-                          placeholder="example@school.edu"
-                          error={errors[`${index}.email`]}
-                          required
-                        />
-                      </div>
-
-                      {/* Grade */}
-                      <div style={{ marginBottom: "1.2rem" }}>
-                        <label style={labelStyle}>
-                          {translate("Grade", "الصف الدراسي")}
-                        </label>
-
-                        <select
-                          value={member.grade}
-                          onChange={(e) =>
-                            updateMember(index, "grade", e.target.value)
-                          }
-                          style={inputStyle}
-                        >
-                          <option
-                            value=""
-                            style={{
-                              background: "#222",
-                              color: "#fff",
-                            }}
-                          >
-                            {translate(
-                              "Select your grade",
-                              "اختر الصف الدراسي",
-                            )}
-                          </option>
-
-                          {["9", "10", "11", "12"].map((grade) => (
-                            <option
-                              key={grade}
-                              value={grade}
-                              style={{
-                                background: "#222",
-                                color: "#fff",
-                              }}
-                            >
-                              {translate("Grade", "الصف")} {grade}
-                            </option>
-                          ))}
-                        </select>
-
-                        {errors[`${index}.grade`] && (
-                          <p
-                            style={{
-                              color: "#e74c3c",
-                              fontSize: "0.8rem",
-                              marginTop: "0.4rem",
-                            }}
-                          >
-                            {errors[`${index}.grade`]}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Previous Participation */}
-                      <div>
-                        <label style={labelStyle}>
-                          {translate(
-                            "Have you participated in this competition before?",
-                            "هل سبق لك المشاركة في هذه المسابقة؟",
-                          )}
-                        </label>
-
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "1rem",
-                            marginTop: "0.8rem",
-                          }}
-                        >
-                          {[true, false].map((value) => (
-                            <label
-                              key={String(value)}
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "0.5rem",
-                                cursor: "pointer",
-                                padding: "0.7rem 1rem",
-                                borderRadius: "8px",
-                                border: `1px solid ${
-                                  member.participatedBefore === value
-                                    ? "var(--primary, #8b5cf6)"
-                                    : "rgba(255,255,255,0.15)"
-                                }`,
-                                background:
-                                  member.participatedBefore === value
-                                    ? "rgba(139,92,246,0.1)"
-                                    : "transparent",
-                                flex: 1,
-                              }}
-                            >
-                              <input
-                                type="radio"
-                                name={`participation-${index}`}
-                                checked={member.participatedBefore === value}
-                                onChange={() =>
-                                  updateMember(
-                                    index,
-                                    "participatedBefore",
-                                    value,
-                                  )
-                                }
-                              />
-
-                              <span
-                                style={{
-                                  fontSize: "0.9rem",
-                                }}
-                              >
-                                {value
-                                  ? translate("Yes", "نعم")
-                                  : translate("No", "لا")}
-                              </span>
-                            </label>
-                          ))}
-                        </div>
-
-                        {errors[`${index}.participatedBefore`] && (
-                          <p
-                            style={{
-                              color: "#e74c3c",
-                              fontSize: "0.8rem",
-                              marginTop: "0.4rem",
-                            }}
-                          >
-                            {errors[`${index}.participatedBefore`]}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {/* Submission Error */}
-                {errors.submit && (
-                  <div
-                    className="inline-error"
-                    style={{
-                      marginBottom: "1rem",
-                    }}
-                  >
-                    {errors.submit}
-                  </div>
-                )}
-
-                {/* Back */}
-                <button
-                  type="button"
-                  onClick={handleBack}
-                  disabled={loading}
-                  style={{
-                    ...inputStyle,
-                    cursor: loading ? "not-allowed" : "pointer",
-                    marginBottom: "1rem",
-                    background: "rgba(255,255,255,0.05)",
-                  }}
-                >
-                  ← {translate("Back", "السابق")}
-                </button>
-
-                {/* Submit */}
-                <AuthButton
-                  type="submit"
-                  loading={loading}
-                  style={{ marginTop: "0.3rem" }}
-                >
-                  {translate("Submit Registration", "إرسال التسجيل")}
-                </AuthButton>
-              </div>
-            )}
+            {step === 1 ? renderTeamInfoStep() : renderMembersStep()}
           </form>
         )}
       </div>
